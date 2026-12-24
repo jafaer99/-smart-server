@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Rebuild every export from basra-smoke-logo.svg (the file you edit).
 
+python build.py       -> this folder (first version)
+python build.py v2    -> v2/ (simplified redesign)
+
 pip install fonttools uharfbuzz skia-pathops playwright
 """
 import os
 import re
+import sys
 from pathlib import Path
 
 import pathops
@@ -16,6 +20,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 FONT = HERE / "fonts" / "Cairo-ExtraBold.ttf"
+HERE = HERE / (sys.argv[1] if len(sys.argv) > 1 else ".")
 tt = TTFont(FONT)
 glyphs = tt.getGlyphSet()
 hbfont = hb.Font(hb.Face(FONT.read_bytes()))
