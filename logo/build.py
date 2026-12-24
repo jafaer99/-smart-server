@@ -64,8 +64,13 @@ if page_file.exists():
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"))
+    # round badge: no teal square, cropped to the ring, transparent corners
+    badge = re.sub(r'<g id="background">.*?</g>', "", out, count=1, flags=re.S)
+    badge = badge.replace('viewBox="0 0 1080 1080"', 'viewBox="36 36 1008 1008"', 1)
     for px in (1080, 3000):
         page = browser.new_page(viewport={"width": px, "height": px})
         page.set_content(f"<style>body{{margin:0}}svg{{display:block;width:{px}px;height:{px}px}}</style>{out}")
         page.screenshot(path=HERE / f"basra-smoke-logo-{px}.png")
+        page.set_content(f"<style>body{{margin:0}}svg{{display:block;width:{px}px;height:{px}px}}</style>{badge}")
+        page.screenshot(path=HERE / f"basra-smoke-logo-badge-{px}.png", omit_background=True)
     browser.close()
