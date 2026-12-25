@@ -1,0 +1,17 @@
+# Godot cache (also holds export_credentials.cfg)
+.godot/
+.import/
+
+# Build output
+build/
+android/
+*.apk
+*.aab
+*.idsig
+
+# Secrets: never commit
+*.keystore
+*.jks
+secrets/
+secrets.cfg
+.env
