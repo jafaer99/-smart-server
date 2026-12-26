@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaperTheme" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/paper_theme.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/grain.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/square.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/shadow.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/art/plane.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/art/patterns.png" id="6"]
+
+[resource]
+script = ExtResource("1")
+id = "kraft"
+background = Color(0.8667, 0.749, 0.5804, 1)
+board = Color(0.7961, 0.651, 0.451, 1)
+grid = Color(1, 0.9725, 0.9255, 0.3)
+text = Color(0.1804, 0.1647, 0.149, 1)
+card = Color(1, 0.9725, 0.9255, 1)
+card_text = Color(0.1804, 0.1647, 0.149, 1)
+pieces = PackedColorArray(0.9098, 0.3647, 0.2902, 1, 0.949, 0.702, 0.2392, 1, 0.1843, 0.6118, 0.5843, 1, 0.2902, 0.5647, 0.851, 1, 0.5569, 0.3569, 0.6588, 1, 0.4275, 0.7451, 0.2941, 1)
+grain = ExtResource("2")
+square = ExtResource("3")
+shadow = ExtResource("4")
+plane = ExtResource("5")
+patterns = ExtResource("6")

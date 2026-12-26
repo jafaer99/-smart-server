@@ -1,25 +1,42 @@
 class_name Paper
 extends RefCounted
-## Shared colors and the paper-square drawing. Moves to a theme resource in Milestone 6.
+## The current theme and the shared paper drawing. Squares are one small tinted
+## texture, so a full board costs very few draw calls on cheap phones.
 
-const TEXT := Color("#2E2A26")
-const BOARD := Color("#CDA978")
-const GRID := Color(0.18, 0.165, 0.15, 0.16)
-const PIECES: Array[Color] = [
-	Color("#E85D4A"), Color("#F2B33D"), Color("#2F9C95"),
-	Color("#4A90D9"), Color("#8E5BA8"), Color("#6DBE4B"),
-]
+const THEME_PATH := "res://data/themes/%s.tres"
+## The shadow texture is 176 px for a 128 px square.
+const SHADOW_SIZE := 176.0 / 128.0
+const PATTERN_PX := 64.0
+
+static var theme: PaperTheme = load(THEME_PATH % "kraft")
+## Color-blind help: a different mark on each piece color.
+static var show_patterns: bool = false
 
 
-## Draws one folded paper square with its top-left corner at pos.
 static func draw_square(canvas: CanvasItem, pos: Vector2, cell: float, color_index: int, alpha: float = 1.0) -> void:
-	var gap := cell * 0.03
-	var a := pos + Vector2(gap, gap)
-	var s := cell - gap * 2.0
-	var base := PIECES[color_index]
-	var dark := base.darkened(0.14)
-	base.a = alpha
-	dark.a = alpha
-	canvas.draw_rect(Rect2(a, Vector2(s, s)), base)
-	canvas.draw_colored_polygon(
-		PackedVector2Array([a + Vector2(s, 0), a + Vector2(s, s), a + Vector2(0, s)]), dark)
+	canvas.draw_texture_rect(theme.square, Rect2(pos, Vector2(cell, cell)), false,
+		Color(theme.pieces[color_index], alpha))
+
+
+static func draw_shadow(canvas: CanvasItem, pos: Vector2, cell: float, strength: float, offset: Vector2) -> void:
+	var side := cell * SHADOW_SIZE
+	var corner := pos - Vector2.ONE * (side - cell) / 2.0 + offset
+	canvas.draw_texture_rect(theme.shadow, Rect2(corner, Vector2(side, side)), false, Color(1, 1, 1, strength))
+
+
+## Draw after all squares, so the squares stay in one batch.
+static func draw_pattern(canvas: CanvasItem, pos: Vector2, cell: float, color_index: int, alpha: float = 1.0) -> void:
+	if show_patterns:
+		canvas.draw_texture_rect_region(theme.patterns, Rect2(pos, Vector2(cell, cell)),
+			Rect2(color_index * PATTERN_PX, 0, PATTERN_PX, PATTERN_PX), Color(1, 1, 1, 0.75 * alpha))
+
+
+## A full-screen sheet of paper for behind everything.
+static func background() -> TextureRect:
+	var sheet := TextureRect.new()
+	sheet.texture = theme.grain
+	sheet.stretch_mode = TextureRect.STRETCH_TILE
+	sheet.self_modulate = theme.background
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return sheet

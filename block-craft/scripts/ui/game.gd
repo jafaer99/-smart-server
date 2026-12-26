@@ -20,6 +20,11 @@ const RETURN_TIME := 0.2
 const DIM := Color(1, 1, 1, 0.35)
 const GAME_OVER_DELAY := 0.6
 const SCORE_COUNT_TIME := 0.35
+## Chain level or praise level that releases confetti.
+const CONFETTI_CHAIN := 5
+const CONFETTI_PRAISE := 3
+const DEAL_TIME := 0.28
+const MENU_SCENE := "res://scenes/menu.tscn"
 const NONE := -1
 
 var state: GameState
@@ -40,7 +45,7 @@ var _score_tween: Tween
 var _shown_score: int = 0
 var _chain_view: ChainView
 var _popups: Popups
-var _feedback: Feedback
+var _effects: PaperEffects
 var _over_tween: Tween
 var _tray_rect: Rect2
 
@@ -55,8 +60,7 @@ var _lift: float = 0.0
 func _ready() -> void:
 	# The board is never mirrored; _layout() places the header for each language.
 	layout_direction = Control.LAYOUT_DIRECTION_LTR
-	_feedback = Feedback.new()
-	add_child(_feedback)
+	add_child(Paper.background())
 
 	_board_view = BoardView.new()
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,7 +70,7 @@ func _ready() -> void:
 	_gear.pressed.connect(_open_settings)
 	add_child(_gear)
 
-	_best_label = UiKit.label("", 26, Color(Paper.TEXT, 0.7))
+	_best_label = UiKit.label("", 26, Color(Paper.theme.text, 0.7))
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_best_label)
 	_score_label = UiKit.label("", 68)
@@ -80,6 +84,9 @@ func _ready() -> void:
 		add_child(view)
 		_piece_views.append(view)
 
+	_effects = PaperEffects.new()
+	_effects.z_index = 1
+	add_child(_effects)
 	_popups = Popups.new()
 	_popups.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,8 +95,10 @@ func _ready() -> void:
 
 	_over_panel = _make_over_panel()
 	add_child(_over_panel)
-	_settings = SettingsPanel.new()
+	_settings = SettingsPanel.new(true)
 	_settings.new_game_requested.connect(_new_run)
+	_settings.menu_requested.connect(_go_to_menu)
+	_settings.look_changed.connect(_redraw_pieces)
 	add_child(_settings)
 
 	var saved := GameState.from_dict(Save.classic_run)
@@ -115,7 +124,18 @@ func _notification(what: int) -> void:
 		if _settings.visible:
 			_settings.hide()
 		else:
-			get_tree().quit()
+			_go_to_menu()
+
+
+## The run is already saved after every move.
+func _go_to_menu() -> void:
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func _redraw_pieces() -> void:
+	_board_view.queue_redraw()
+	for view: PieceView in _piece_views:
+		view.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -181,7 +201,7 @@ func start_state(new_state: GameState) -> void:
 		_over_tween.kill()
 	_over_panel.hide()
 	_board_view.board = state.board
-	_board_view.stop_clear()
+	_effects.clear_all()
 	_popups.clear_all()
 	_chain_view.show_chain(state.scoring.chain, state.scoring.misses)
 	if _score_tween != null:
@@ -194,7 +214,7 @@ func start_state(new_state: GameState) -> void:
 
 
 ## Everything the player sees, hears and feels after a move.
-func _play_move_effects(result: MoveResult) -> void:
+func _play_move_effects(result: MoveResult, landed: Vector2) -> void:
 	var scoring := state.scoring
 	if _score_tween != null:
 		_score_tween.kill()
@@ -202,17 +222,19 @@ func _play_move_effects(result: MoveResult) -> void:
 	_score_tween.tween_method(_set_shown_score, _shown_score, scoring.score, SCORE_COUNT_TIME)
 	_chain_view.show_chain(scoring.chain, scoring.misses)
 	if result.lines.count() == 0:
-		_feedback.drop()
+		Feedback.drop()
 		return
-	_feedback.clear(result.chain)
+	Feedback.clear(result.chain)
 	_chain_view.pop()
-	_board_view.play_clear(result.cleared)
+	_effects.play_clear(result.cleared, _board_view.position, _board_view.cell_size, landed)
 	# Points float where the lines were; praise sits in the middle of the board.
 	var sum := Vector2.ZERO
 	for cell: Vector2i in result.cleared:
 		sum += Vector2(cell) + Vector2(0.5, 0.5)
 	var spot := _board_view.position + sum / result.cleared.size() * _board_view.cell_size
 	var middle := _board_view.position + _board_view.size / 2.0
+	if result.chain >= CONFETTI_CHAIN or result.praise_level() >= CONFETTI_PRAISE:
+		_effects.play_confetti(middle)
 	if result.praise_level() > 0:
 		_popups.show_praise(result.praise_level(), middle - Vector2(0, 60))
 		spot = middle + Vector2(0, 60)
@@ -229,7 +251,7 @@ func _show_game_over() -> void:
 	_over_tween = create_tween()
 	_over_tween.tween_interval(GAME_OVER_DELAY)
 	_over_tween.tween_callback(_over_panel.show)
-	_over_tween.tween_callback(_feedback.game_over)
+	_over_tween.tween_callback(Feedback.game_over)
 
 
 # --- Layout ----------------------------------------------------------------
@@ -237,7 +259,7 @@ func _show_game_over() -> void:
 func _layout() -> void:
 	if _finger != NONE:
 		_cancel_drag()
-	var safe := _safe_rect()
+	var safe := UiKit.safe_rect(self)
 	var banner := Ads.banner_size()
 	if banner.y > 0.0:
 		Ads.place_banner(safe.get_center().x, safe.end.y)
@@ -268,17 +290,6 @@ func _layout() -> void:
 	_show_tray()
 
 
-## The area not covered by a notch or the system bars, in game coordinates.
-func _safe_rect() -> Rect2:
-	var full := Rect2(Vector2.ZERO, size)
-	if not OS.has_feature("mobile"):
-		return full
-	var to_game := get_viewport().get_screen_transform().affine_inverse()
-	var safe := to_game * Rect2(DisplayServer.get_display_safe_area())
-	var inside := full.intersection(safe)
-	return inside if inside.has_area() else full
-
-
 # --- Tray ------------------------------------------------------------------
 
 func _slot_rect(slot: int) -> Rect2:
@@ -307,9 +318,22 @@ func _show_tray() -> void:
 		view.visible = view.piece != null
 		if view.visible:
 			view.lifted = false
+			view.scale = Vector2.ONE
 			view.cell_size = _tray_cell()
 			view.position = _tray_pos(slot)
 	_refresh_dimming()
+
+
+## New pieces slide up into place, one after the other.
+func _slide_in_tray() -> void:
+	for slot in GameState.TRAY_SIZE:
+		var view := _piece_views[slot]
+		view.position.y += 90.0
+		view.scale = Vector2.ZERO
+		var tween := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(view, "position", _tray_pos(slot), DEAL_TIME).set_delay(slot * 0.06)
+		tween.tween_property(view, "scale", Vector2.ONE, DEAL_TIME).set_delay(slot * 0.06)
+		_tweens[slot] = tween
 
 
 func _refresh_dimming() -> void:
@@ -329,8 +353,9 @@ func _start_drag(finger: int, pos: Vector2) -> void:
 			var view := _piece_views[slot]
 			_pick_up_pos = view.position
 			view.lifted = true
+			view.scale = Vector2.ONE
 			view.z_index = 1
-			_feedback.pickup()
+			Feedback.pickup()
 			_tweens[slot] = create_tween()
 			_tweens[slot].tween_method(_set_lift, 0.0, 1.0, PICK_UP_TIME)
 			return
@@ -365,7 +390,9 @@ func _update_drag() -> void:
 
 
 func _drop() -> void:
-	var result := state.play(_held, _target_origin())
+	var origin := _target_origin()
+	var landed := _board_view.position + (Vector2(origin) + Vector2(state.tray[_held].size) / 2.0) * _board_view.cell_size
+	var result := state.play(_held, origin)
 	if result == null:
 		_cancel_drag()
 		return
@@ -374,12 +401,13 @@ func _drop() -> void:
 	_kill_tween(slot)
 	_piece_views[slot].hide()
 	_board_view.queue_redraw()
-	_play_move_effects(result)
+	_play_move_effects(result, landed)
 	if _update_best():
 		_popups.show_new_best(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
 	_save_run()
 	if result.dealt:
 		_show_tray()
+		_slide_in_tray()
 	else:
 		_refresh_dimming()
 	if state.is_over:
@@ -420,13 +448,13 @@ func _make_over_panel() -> Control:
 	var title := UiKit.label("NO_MORE_MOVES", 60, Color.WHITE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	_over_score = UiKit.label("", 120, Paper.PIECES[1])
+	_over_score = UiKit.label("", 120, Paper.theme.pieces[1])
 	_over_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_over_score)
 	_over_best = UiKit.label("", 40, Color.WHITE)
 	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_over_best)
-	var again := UiKit.button("PLAY_AGAIN", Paper.PIECES[2], 46)
+	var again := UiKit.button("PLAY_AGAIN", Paper.theme.pieces[2], 46)
 	again.custom_minimum_size = Vector2(340, 110)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(_new_run)

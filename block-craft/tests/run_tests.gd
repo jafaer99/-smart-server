@@ -21,6 +21,10 @@ func _initialize() -> void:
 	_test_saving()
 	await _test_dragging()
 	await _test_resume()
+	await _test_effects_and_menu()
+	# Stop the music, or the engine reports it as a leak when quitting.
+	root.get_node("Save").music_on = false
+	root.get_node("Feedback").refresh_music()
 	# Let the freed scene and its sounds go away before quitting.
 	await create_timer(0.2).timeout
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -479,6 +483,38 @@ func _finger_for(game: Control, piece: Piece, origin: Vector2i) -> Vector2:
 	var cell: float = game._board_view.cell_size
 	return game._board_view.position + Vector2(origin) * cell \
 		+ Vector2(piece.size.x * cell / 2.0, (piece.size.y + game.LIFT_CELLS) * cell)
+
+
+func _test_effects_and_menu() -> void:
+	var effects := PaperEffects.new()
+	root.add_child(effects)
+	var cleared := {}
+	for i in 64:
+		cleared[Vector2i(i % 8, i / 8)] = i % 6
+	effects.play_clear(cleared, Vector2.ZERO, 80.0, Vector2(320, 320))
+	effects.play_confetti(Vector2(320, 320))
+	check(effects._bits.size() == 64 + PaperEffects.CONFETTI_COUNT and effects.is_processing(), "effects start")
+	await create_timer(1.9).timeout
+	check(effects._bits.is_empty() and not effects.is_processing(), "effects end and sleep")
+	effects.queue_free()
+
+	var save: Node = root.get_node("Save")
+	save.set_patterns(true)
+	save.open("user://test_save.json")
+	check(save.patterns_on and Paper.show_patterns, "color marks setting is kept")
+	save.set_patterns(false)
+
+	# Menu -> game -> menu, with the banner only inside the game.
+	var ads: Node = root.get_node("Ads")
+	change_scene_to_file("res://scenes/menu.tscn")
+	await create_timer(0.1).timeout
+	check(current_scene.name == "Menu" and not ads.is_banner_visible(), "menu opens without a banner")
+	change_scene_to_file("res://scenes/game.tscn")
+	await create_timer(0.1).timeout
+	check(current_scene.name == "Game" and ads.is_banner_visible(), "game opens with a banner")
+	current_scene._go_to_menu()
+	await create_timer(0.1).timeout
+	check(current_scene.name == "Menu" and not ads.is_banner_visible(), "back to the menu")
 
 
 func _touch(index: int, pos: Vector2, pressed: bool) -> void:

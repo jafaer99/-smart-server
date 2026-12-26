@@ -17,7 +17,7 @@ func _init() -> void:
 	_label.size = Vector2(150, 70)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override("font_size", 52)
-	_label.add_theme_color_override("font_color", Paper.PIECES[0])
+	_label.add_theme_color_override("font_color", Paper.theme.pieces[0])
 	add_child(_label)
 	hide()
 
@@ -41,4 +41,4 @@ func _draw() -> void:
 	for i in Scoring.CHAIN_MISSES:
 		var alive := i < Scoring.CHAIN_MISSES - _misses
 		var center := Vector2(size.x / 2.0 + (i - 1) * 30.0, 90.0)
-		draw_circle(center, DOT_RADIUS, Color(Paper.PIECES[0], 1.0 if alive else 0.2))
+		draw_circle(center, DOT_RADIUS, Color(Paper.theme.pieces[0], 1.0 if alive else 0.2))

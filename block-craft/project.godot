@@ -4,11 +4,11 @@ config_version=5
 [application]
 
 config/name="Block Craft"
-config/version="0.5.0"
-run/main_scene="res://scenes/game.tscn"
+config/version="0.6.0"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/low_processor_mode=false
-boot_splash/bg_color=Color(0.851, 0.725, 0.549, 1)
+boot_splash/bg_color=Color(0.867, 0.749, 0.58, 1)
 boot_splash/show_image=false
 config/quit_on_go_back=false
 config/icon="res://assets/icons/icon.svg"
@@ -16,6 +16,7 @@ config/icon="res://assets/icons/icon.svg"
 [autoload]
 
 Save="*res://scripts/services/save_service.gd"
+Feedback="*res://scripts/services/feedback.gd"
 Ads="*res://scripts/services/ad_service.gd"
 
 [display]
@@ -41,7 +42,8 @@ locale/fallback="en"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=2
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.851, 0.725, 0.549, 1)
+environment/defaults/default_clear_color=Color(0.867, 0.749, 0.58, 1)

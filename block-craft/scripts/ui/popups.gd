@@ -4,15 +4,15 @@ extends Control
 
 func show_praise(level: int, center: Vector2) -> void:
 	if level > 0:
-		_float_text(tr("PRAISE_%d" % level), center, 84 + level * 6, Paper.PIECES[(level + 1) % Paper.PIECES.size()], 1.0)
+		_float_text(tr("PRAISE_%d" % level), center, 84 + level * 6, Paper.theme.pieces[(level + 1) % Paper.theme.pieces.size()], 1.0)
 
 
 func show_new_best(center: Vector2) -> void:
-	_float_text(tr("NEW_BEST"), center, 76, Paper.PIECES[4], 1.4)
+	_float_text(tr("NEW_BEST"), center, 76, Paper.theme.pieces[4], 1.4)
 
 
 func show_points(points: int, center: Vector2) -> void:
-	_float_text("+%d" % points, center, 60, Paper.PIECES[0], 0.7)
+	_float_text("+%d" % points, center, 60, Paper.theme.pieces[0], 0.7)
 
 
 func clear_all() -> void:

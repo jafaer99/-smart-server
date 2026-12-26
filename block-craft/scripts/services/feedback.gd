@@ -1,13 +1,16 @@
-class_name Feedback
 extends Node
-## Sounds and vibration in one place. Both can be turned off in the settings.
+## Music, sounds and vibration in one place (autoload "Feedback"). Each can be
+## turned off in the settings.
 
 const DROP_MS := 20
 const CLEAR_MS := 45
 ## Each chain level raises the clear sound by one semitone.
 const PITCH_STEP := 1.0594631
+## Quiet enough to stay behind the sounds.
+const MUSIC_DB := -12.0
 
 var _players: Dictionary = {}
+var _music: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -16,6 +19,19 @@ func _ready() -> void:
 		player.stream = load("res://assets/sounds/%s.wav" % sound)
 		add_child(player)
 		_players[sound] = player
+	_music = AudioStreamPlayer.new()
+	var stream: AudioStreamOggVorbis = load("res://assets/sounds/music.ogg")
+	stream.loop = true
+	_music.stream = stream
+	_music.volume_db = MUSIC_DB
+	add_child(_music)
+	refresh_music()
+
+
+## Starts or stops the music to match the setting.
+func refresh_music() -> void:
+	if Save.music_on != _music.playing:
+		_music.playing = Save.music_on
 
 
 func pickup() -> void:

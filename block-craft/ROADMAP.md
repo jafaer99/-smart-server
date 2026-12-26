@@ -6,7 +6,7 @@
 - [x] 3. Scoring, chain, praise words, sound and vibration
 - [x] 4. Piece dealer: data-driven pieces, weights, seed, fairness
 - [x] 5. Save and resume, best score, settings, Arabic/English
-- [ ] 6. Paper-craft visuals, main menu, themes
+- [x] 6. Paper-craft visuals, main menu, themes
 - [ ] 7. Daily Challenge
 - [ ] 8. Journey engine and world map
 - [ ] 9. Level generator, solver bot, 1200 levels, endless levels

@@ -8,8 +8,11 @@ const VERSION := 1
 var best_classic: int = 0
 ## GameState.to_dict() of the unfinished Classic run, or empty.
 var classic_run: Dictionary = {}
+var music_on: bool = true
 var sound_on: bool = true
 var vibration_on: bool = true
+## Marks on the pieces for color-blind players.
+var patterns_on: bool = false
 ## "ar", "en", or "" to follow the phone.
 var language: String = ""
 
@@ -29,8 +32,11 @@ func open(path: String) -> void:
 		data = _read(path + ".tmp")
 	best_classic = maxi(0, _number(data, "best_classic", 0))
 	classic_run = data["classic_run"] if data.get("classic_run") is Dictionary else {}
-	sound_on = _flag(data, "sound_on")
-	vibration_on = _flag(data, "vibration_on")
+	music_on = _flag(data, "music_on", true)
+	sound_on = _flag(data, "sound_on", true)
+	vibration_on = _flag(data, "vibration_on", true)
+	patterns_on = _flag(data, "patterns_on", false)
+	Paper.show_patterns = patterns_on
 	language = data["language"] if data.get("language") in ["ar", "en"] else ""
 	apply_language()
 
@@ -45,13 +51,21 @@ func write() -> void:
 		"version": VERSION,
 		"best_classic": best_classic,
 		"classic_run": classic_run,
+		"music_on": music_on,
 		"sound_on": sound_on,
 		"vibration_on": vibration_on,
+		"patterns_on": patterns_on,
 		"language": language,
 	}))
 	file.close()
 	if stored:
 		DirAccess.rename_absolute(_path + ".tmp", _path)
+
+
+func set_patterns(value: bool) -> void:
+	patterns_on = value
+	Paper.show_patterns = value
+	write()
 
 
 func set_language(code: String) -> void:
@@ -85,5 +99,5 @@ func _number(data: Dictionary, key: String, fallback: int) -> int:
 	return int(value) if value is float or value is int else fallback
 
 
-func _flag(data: Dictionary, key: String) -> bool:
-	return data[key] if data.get(key) is bool else true
+func _flag(data: Dictionary, key: String, fallback: bool) -> bool:
+	return data[key] if data.get(key) is bool else fallback
