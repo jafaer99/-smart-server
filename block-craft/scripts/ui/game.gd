@@ -3,8 +3,13 @@ extends Control
 ## All rules live in GameState; this script only shows them and reads fingers.
 
 const MARGIN := 28.0
-const TOP_SPACE := 190.0
+const HEADER_TOP := 14.0
+const TOP_SPACE := 142.0
 const TRAY_MIN_HEIGHT := 300.0
+## The tray pieces sit high, close to the board, far from the banner.
+const TRAY_CENTER := 150.0
+## Empty space above the banner, so a drag never starts on the ad by mistake.
+const BANNER_GAP := 36.0
 const TRAY_CELL_RATIO := 0.55
 ## The longest piece is 5 cells and must fit in one tray slot.
 const LONGEST_PIECE := 5
@@ -79,6 +84,8 @@ func _ready() -> void:
 
 	_new_run()
 	resized.connect(_layout)
+	Ads.banner_space_changed.connect(_layout)
+	Ads.show_banner()
 	_layout()
 
 
@@ -178,6 +185,10 @@ func _layout() -> void:
 	if _finger != NONE:
 		_cancel_drag()
 	var safe := _safe_rect()
+	var banner := Ads.banner_size()
+	if banner.y > 0.0:
+		Ads.place_banner(safe.get_center().x, safe.end.y)
+		safe.size.y -= banner.y + BANNER_GAP
 	var cell := floorf(minf(
 		(safe.size.x - MARGIN * 2.0) / Board.SIZE,
 		(safe.size.y - TOP_SPACE - TRAY_MIN_HEIGHT) / Board.SIZE))
@@ -191,10 +202,10 @@ func _layout() -> void:
 	var tray_top := _board_view.position.y + side + 20.0
 	_tray_rect = Rect2(_board_view.position.x, tray_top, side, safe.end.y - tray_top)
 	_restart_button.size = Vector2(190, 76)
-	_restart_button.position = Vector2(safe.end.x - MARGIN - 190.0, safe.position.y + 40.0)
+	_restart_button.position = Vector2(safe.end.x - MARGIN - 190.0, safe.position.y + HEADER_TOP)
 	_score_label.size = Vector2(safe.size.x - 440.0, 110)
-	_score_label.position = Vector2(safe.position.x + 220.0, safe.position.y + 40.0)
-	_chain_view.position = safe.position + Vector2(MARGIN, 40.0)
+	_score_label.position = Vector2(safe.position.x + 220.0, safe.position.y + HEADER_TOP)
+	_chain_view.position = safe.position + Vector2(MARGIN, HEADER_TOP)
 	_show_tray()
 
 
@@ -222,7 +233,10 @@ func _tray_cell() -> float:
 
 
 func _tray_pos(slot: int) -> Vector2:
-	return _slot_rect(slot).get_center() - Vector2(state.tray[slot].size) * _tray_cell() / 2.0
+	var slot_rect := _slot_rect(slot)
+	var center := Vector2(slot_rect.get_center().x,
+		slot_rect.position.y + minf(TRAY_CENTER, slot_rect.size.y / 2.0))
+	return center - Vector2(state.tray[slot].size) * _tray_cell() / 2.0
 
 
 ## Puts every remaining piece at rest in its slot.

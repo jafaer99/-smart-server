@@ -12,7 +12,7 @@
 - [ ] 9. Level generator, solver bot, 1200 levels, endless levels
 - [ ] 10. Remaining obstacles and tutorials
 - [ ] 11. Buttons economy, daily gift, boosters, **hints**, themes shop, achievements
-- [ ] 12. Rewarded and interstitial ads (test IDs), consent
+- [ ] 12. Banner, rewarded and interstitial ads (test IDs), consent
 - [ ] 13. Remove Ads purchase
 - [ ] 14. Polish, store material, signed release
 
@@ -35,3 +35,10 @@ Requested by the owner: help and hints through rewarded ads.
 - Always optional: the player taps a button first. Not available in Daily
   Challenge, so it stays equal for everyone.
 - The dealer never knows whether an ad was watched.
+
+Requested by the owner: a small banner from version 1 (the brief had none).
+
+- 320x50 dp at the bottom of the play screen, with a gap above it to avoid
+  accidental taps. Hidden by Remove Ads.
+- The layout and a fake banner exist since 0.3.1 (`Ads` autoload); milestone 12
+  only swaps in the real AdMob banner.

@@ -248,6 +248,15 @@ func _test_dragging() -> void:
 	await create_timer(0.5).timeout
 	check(game._score_label.text == "18" and game._chain_view.visible, "score and chain are shown")
 
+	# The banner never touches the tray, and its space is freed without ads.
+	var ads: Node = root.get_node("Ads")
+	var with_banner: Rect2 = game._tray_rect
+	check(ads.is_banner_visible() and with_banner.end.y < ads._box.position.y, "tray ends above the banner")
+	check(ads._box.position.y + ads._box.size.y <= game.size.y + 0.5, "banner is on the screen")
+	ads.ads_removed = true
+	check(not ads._layer.visible and game._tray_rect.end.y > with_banner.end.y, "remove ads frees the space")
+	ads.ads_removed = false
+
 	# Game over: the panel appears, blocks dragging, and restarts the run.
 	run = GameState.new(1)
 	for y in Board.SIZE:
