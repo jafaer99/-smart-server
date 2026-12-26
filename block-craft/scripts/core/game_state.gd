@@ -11,10 +11,14 @@ var tray: Array[Piece] = []
 var scoring := Scoring.new()
 var is_over: bool = false
 var dealer: Dealer
+## 0 in Classic; the date, like 20261225, in the Daily Challenge.
+var day: int = 0
 
 
-func _init(run_seed: int) -> void:
+func _init(run_seed: int, daily_day: int = 0) -> void:
+	day = daily_day
 	dealer = Dealer.new(run_seed)
+	dealer.mercy_on = day == 0
 	_deal()
 
 
@@ -51,7 +55,11 @@ func refresh_game_over() -> void:
 
 
 func _deal() -> void:
-	tray = dealer.deal(board, PieceLibrary.progress_for(scoring.score))
+	var progress := PieceLibrary.progress_for(scoring.score)
+	if day > 0:
+		# By tray number, not by score: the same pieces for every player.
+		progress = minf(1.0, float(dealer.trays_dealt) / Daily.trays_to_late())
+	tray = dealer.deal(board, progress)
 
 
 # --- Saving ----------------------------------------------------------------
@@ -62,6 +70,7 @@ func to_dict() -> Dictionary:
 	for piece: Piece in tray:
 		pieces.append(null if piece == null else {"id": piece.id, "color": piece.color})
 	return {
+		"day": day,
 		"seed": dealer.run_seed,
 		"trays_dealt": dealer.trays_dealt,
 		"board": Array(board.to_array()),
@@ -79,7 +88,8 @@ static func from_dict(data: Dictionary) -> GameState:
 			return null
 	if not data.get("board") is Array or not data.get("tray") is Array or data["tray"].size() != TRAY_SIZE:
 		return null
-	var run := GameState.new(int(data["seed"]))
+	var saved_day: Variant = data.get("day", 0)
+	var run := GameState.new(int(data["seed"]), int(saved_day) if saved_day is float or saved_day is int else 0)
 	if not run.board.load_array(data["board"], Dealer.COLOR_COUNT):
 		return null
 	for slot in TRAY_SIZE:

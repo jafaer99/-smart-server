@@ -19,9 +19,11 @@ func _initialize() -> void:
 	_test_dealer()
 	_test_run()
 	_test_saving()
+	_test_daily_logic()
 	await _test_dragging()
 	await _test_resume()
 	await _test_effects_and_menu()
+	await _test_daily_screens()
 	# Stop the music, or the engine reports it as a leak when quitting.
 	root.get_node("Save").music_on = false
 	root.get_node("Feedback").refresh_music()
@@ -487,6 +489,97 @@ func _finger_for(game: Control, piece: Piece, origin: Vector2i) -> Vector2:
 	var cell: float = game._board_view.cell_size
 	return game._board_view.position + Vector2(origin) * cell \
 		+ Vector2(piece.size.x * cell / 2.0, (piece.size.y + game.LIFT_CELLS) * cell)
+
+
+func _test_daily_logic() -> void:
+	check(Daily.add_days(20261231, 1) == 20270101 and Daily.add_days(20280301, -1) == 20280229, "dates cross months and leap years")
+	check(Daily.weekday(20261225) == 5 and Daily.days_in_month(20280210) == 29 and Daily.days_in_month(20261225) == 31, "weekday and month length")
+
+	var daily := Daily.new()
+	check(daily.start_attempt(20261225) and not daily.start_attempt(20261225), "one free attempt a day")
+	daily.add_extra(20261225)
+	check(daily.start_attempt(20261225) and not daily.can_add_extra(20261225), "one extra attempt")
+	check(daily.attempts_left(20261226) == 1, "a new day, a new attempt")
+
+	var goal := Daily.target_score()
+	check(not daily.report_score(20261225, goal - 1) and daily.report_score(20261225, goal), "stamp at the goal")
+	check(not daily.report_score(20261225, goal + 50), "only one stamp a day")
+	daily.report_score(20261224, goal)
+	check(daily.streak(20261225) == 2 and daily.streak(20261226) == 2 and daily.streak(20261227) == 0, "streak ends after a missed day")
+	daily.shields = 1
+	check(daily.use_shields(20261228) == 0 and daily.shields == 1, "one shield can't save two missed days")
+	check(daily.use_shields(20261227) == 1 and daily.shields == 0 and daily.streak(20261227) == 2, "a shield saves one missed day")
+	check(Daily.new().use_shields(20261227) == 0, "nothing to protect for a new player")
+	for i in 28:
+		daily.report_score(20270201 + i, goal)
+	check(daily.full_months.has(202702) and not daily.full_months.has(202612), "a full month is noticed")
+	var copy := Daily.from_dict(JSON.parse_string(JSON.stringify(daily.to_dict())))
+	check(JSON.stringify(copy.to_dict()) == JSON.stringify(daily.to_dict()), "daily progress survives saving")
+
+	# Two players place pieces differently but are dealt the same trays, except
+	# when the fairness rule must redraw for a crowded board.
+	var different := 0
+	var compared := 0
+	for i in 20:
+		var a := GameState.new(20270101 + i, 20270101 + i)
+		var b := GameState.new(20270101 + i, 20270101 + i)
+		var pick_a := RandomNumberGenerator.new()
+		var pick_b := RandomNumberGenerator.new()
+		pick_a.seed = i
+		pick_b.seed = i + 1000
+		while not a.is_over and not b.is_over:
+			if a.dealer.trays_dealt == b.dealer.trays_dealt and a.tray.count(null) == 0 and b.tray.count(null) == 0:
+				compared += 1
+				if _tray_ids(a.tray) != _tray_ids(b.tray):
+					different += 1
+			for pair: Array in [[a, pick_a], [b, pick_b]]:
+				var move := _random_move(pair[0], pair[1])
+				if not move.is_empty():
+					pair[0].play(move[0], move[1])
+	check(compared > 60 and different <= compared / 20, "daily pieces are the same for everyone (%d of %d differ)" % [different, compared])
+
+
+func _test_daily_screens() -> void:
+	var save: Node = root.get_node("Save")
+	save.daily = Daily.new()
+	save.daily_run = {}
+	var classic_before := JSON.stringify(save.classic_run)
+	change_scene_to_file("res://scenes/daily.tscn")
+	await create_timer(0.1).timeout
+	check(current_scene._play.text == "DAILY_PLAY", "a fresh day can be played")
+	current_scene._on_play()
+	await create_timer(0.1).timeout
+	var game: Control = current_scene
+	check(game.name == "Game" and game.state.day == Daily.today() and save.daily.attempts_left(Daily.today()) == 0, "playing uses the attempt")
+
+	# Leaving and coming back continues the same attempt.
+	game._go_to_menu()
+	await create_timer(0.1).timeout
+	check(current_scene.name == "Daily" and current_scene._play.text == "CONTINUE", "back shows the calendar with Continue")
+	current_scene._on_play()
+	await create_timer(0.1).timeout
+	game = current_scene
+
+	# One point below the goal: the next move earns the stamp.
+	game.state.scoring.score = Daily.target_score() - 1
+	var spot := _finger_for(game, game.state.tray[0], Vector2i(0, 0))
+	_touch(0, game._slot_rect(0).get_center(), true)
+	_drag(0, spot)
+	_touch(0, spot, false)
+	check(save.daily.stamps.has(Daily.today()) and save.daily.streak(Daily.today()) == 1, "reaching the goal stamps the day")
+	check(JSON.stringify(save.classic_run) == classic_before, "the Classic run is untouched")
+
+	save.daily_run = {}
+	change_scene_to_file("res://scenes/daily.tscn")
+	await create_timer(0.1).timeout
+	check(current_scene._play.text == "DAILY_EXTRA", "then an extra attempt is offered")
+	current_scene._on_play()
+	await create_timer(2.2).timeout
+	check(current_scene._play.text == "DAILY_PLAY" and save.daily.attempts_left(Daily.today()) == 1, "the rewarded ad gives one attempt")
+	save.daily.start_attempt(Daily.today())
+	current_scene._refresh()
+	check(current_scene._play.disabled, "after that, come back tomorrow")
+	Session.mode = Session.CLASSIC
 
 
 func _test_effects_and_menu() -> void:

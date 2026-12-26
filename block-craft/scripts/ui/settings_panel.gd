@@ -10,6 +10,8 @@ signal look_changed
 const ROW_WIDTH := 540.0
 
 var _in_game: bool
+## False in the Daily Challenge, where a restart would waste the attempt.
+var _can_restart: bool
 var _layer: ColorRect
 var _music: SlideSwitch
 var _sound: SlideSwitch
@@ -18,8 +20,9 @@ var _vibration: SlideSwitch
 var _languages: Dictionary = {}
 
 
-func _init(in_game: bool) -> void:
+func _init(in_game: bool, can_restart: bool = true) -> void:
 	_in_game = in_game
+	_can_restart = can_restart
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 2
@@ -80,6 +83,7 @@ func _ready() -> void:
 		for item: Button in [new_game, menu]:
 			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			buttons.add_child(item)
+		new_game.visible = _can_restart
 	var close := UiKit.button("CONTINUE" if _in_game else "CLOSE", Paper.theme.pieces[2])
 	close.pressed.connect(hide)
 	column.add_child(close)

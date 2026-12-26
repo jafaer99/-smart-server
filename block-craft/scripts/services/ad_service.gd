@@ -2,13 +2,15 @@ extends Node
 ## All ads go through this service (autoload "Ads"). The rest of the game never
 ## talks to an ad plugin directly.
 ##
-## For now it only has a FAKE banner: a small box that reserves the real size and
-## place. Milestone 12 replaces the box with the AdMob banner, using test IDs.
+## For now the ads are FAKE: a small box in the size and place of the real
+## banner, and a short waiting screen for rewarded ads. Milestone 12 replaces
+## them with AdMob, using test IDs.
 
 ## Sent when the space needed by the banner changes, so screens can lay out again.
 signal banner_space_changed
 
 const CONFIG_PATH := "res://data/ads_config.json"
+const FAKE_REWARDED_SECONDS := 2.0
 const ANDROID_BASE_DPI := 160.0
 ## Game units per dp when the real screen density is unknown (desktop, tests).
 const DEFAULT_UNITS_PER_DP := 2.0
@@ -23,6 +25,7 @@ var _config: Dictionary = {}
 var _wanted: bool = false
 var _layer: CanvasLayer
 var _box: Label
+var _rewarded_open: bool = false
 
 
 func _ready() -> void:
@@ -71,6 +74,32 @@ func banner_size() -> Vector2:
 func place_banner(center_x: float, bottom_y: float) -> void:
 	_box.size = banner_size()
 	_box.position = Vector2(center_x - _box.size.x / 2.0, bottom_y - _box.size.y)
+
+
+## Shows a rewarded ad. Use with await: true means the player earned the reward.
+## Works after "Remove Ads" too, because the player asks for these.
+func show_rewarded() -> bool:
+	if _rewarded_open:
+		return false
+	_rewarded_open = true
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	var shade := ColorRect.new()
+	shade.color = Color("#2E2A26")
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(shade)
+	var text := Label.new()
+	text.text = "TEST_REWARDED"
+	text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.add_theme_font_size_override("font_size", 48)
+	layer.add_child(text)
+	add_child(layer)
+	await get_tree().create_timer(FAKE_REWARDED_SECONDS).timeout
+	layer.queue_free()
+	_rewarded_open = false
+	return true
 
 
 func _refresh() -> void:

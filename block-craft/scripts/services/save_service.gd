@@ -8,6 +8,9 @@ const VERSION := 1
 var best_classic: int = 0
 ## GameState.to_dict() of the unfinished Classic run, or empty.
 var classic_run: Dictionary = {}
+var daily := Daily.new()
+## Today's unfinished Daily run, or empty.
+var daily_run: Dictionary = {}
 var music_on: bool = true
 var sound_on: bool = true
 var vibration_on: bool = true
@@ -32,6 +35,8 @@ func open(path: String) -> void:
 		data = _read(path + ".tmp")
 	best_classic = maxi(0, _number(data, "best_classic", 0))
 	classic_run = data["classic_run"] if data.get("classic_run") is Dictionary else {}
+	daily = Daily.from_dict(data["daily"] if data.get("daily") is Dictionary else {})
+	daily_run = data["daily_run"] if data.get("daily_run") is Dictionary else {}
 	music_on = _flag(data, "music_on", true)
 	sound_on = _flag(data, "sound_on", true)
 	vibration_on = _flag(data, "vibration_on", true)
@@ -51,6 +56,8 @@ func write() -> void:
 		"version": VERSION,
 		"best_classic": best_classic,
 		"classic_run": classic_run,
+		"daily": daily.to_dict(),
+		"daily_run": daily_run,
 		"music_on": music_on,
 		"sound_on": sound_on,
 		"vibration_on": vibration_on,

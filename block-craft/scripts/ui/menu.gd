@@ -1,7 +1,8 @@
 extends Control
-## Main menu. Journey and Daily open in later milestones.
+## Main menu. Journey opens in a later milestone.
 
 const GAME_SCENE := "res://scenes/game.tscn"
+const DAILY_SCENE := "res://scenes/daily.tscn"
 
 var _settings: SettingsPanel
 var _gear: GearButton
@@ -34,9 +35,11 @@ func _ready() -> void:
 
 	var has_run := GameState.from_dict(Save.classic_run) != null
 	var classic := _add_mode("CLASSIC_CONTINUE" if has_run else "CLASSIC", 2)
-	classic.pressed.connect(func() -> void: get_tree().change_scene_to_file(GAME_SCENE))
+	classic.pressed.connect(func() -> void:
+		Session.mode = Session.CLASSIC
+		get_tree().change_scene_to_file(GAME_SCENE))
 	_add_mode("JOURNEY_SOON", 3).disabled = true
-	_add_mode("DAILY_SOON", 4).disabled = true
+	_add_mode("DAILY", 4).pressed.connect(func() -> void: get_tree().change_scene_to_file(DAILY_SCENE))
 
 	_gear = GearButton.new()
 	_gear.pressed.connect(func() -> void: _settings.open())

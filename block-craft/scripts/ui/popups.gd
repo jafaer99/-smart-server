@@ -11,6 +11,10 @@ func show_new_best(center: Vector2) -> void:
 	_float_text(tr("NEW_BEST"), center, 76, Paper.theme.pieces[4], 1.4)
 
 
+func show_stamped(center: Vector2) -> void:
+	_float_text(tr("DAILY_STAMPED"), center, 76, Paper.theme.pieces[0], 2.0)
+
+
 func show_points(points: int, center: Vector2) -> void:
 	_float_text("+%d" % points, center, 60, Paper.theme.pieces[0], 0.7)
 

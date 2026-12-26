@@ -21,4 +21,31 @@ CLOSE,Close,إغلاق
 CLASSIC,Classic,كلاسيك
 CLASSIC_CONTINUE,Continue Classic,متابعة كلاسيك
 JOURNEY_SOON,Journey – soon,الرحلة – قريبًا
-DAILY_SOON,Daily challenge – soon,التحدي اليومي – قريبًا
+DAILY,Daily Challenge,التحدي اليومي
+STREAK,Days in a row: %d,أيام متتالية: %d
+DAILY_TARGET,Goal: %d,الهدف: %d
+DAILY_BEST,Today: %d,اليوم: %d
+DAILY_PLAY,Play today's challenge,العب تحدي اليوم
+DAILY_EXTRA,Extra attempt (ad),محاولة إضافية (إعلان)
+DAILY_TOMORROW,Come back tomorrow,تعال غدًا
+DAILY_STAMPED,Today is stamped!,ختمت هذا اليوم!
+TEST_REWARDED,Test reward ad...,إعلان مكافأة تجريبي...
+MONTH_1,January,يناير
+MONTH_2,February,فبراير
+MONTH_3,March,مارس
+MONTH_4,April,أبريل
+MONTH_5,May,مايو
+MONTH_6,June,يونيو
+MONTH_7,July,يوليو
+MONTH_8,August,أغسطس
+MONTH_9,September,سبتمبر
+MONTH_10,October,أكتوبر
+MONTH_11,November,نوفمبر
+MONTH_12,December,ديسمبر
+WEEKDAY_0,Sun,أحد
+WEEKDAY_1,Mon,إثنين
+WEEKDAY_2,Tue,ثلاثاء
+WEEKDAY_3,Wed,أربعاء
+WEEKDAY_4,Thu,خميس
+WEEKDAY_5,Fri,جمعة
+WEEKDAY_6,Sat,سبت

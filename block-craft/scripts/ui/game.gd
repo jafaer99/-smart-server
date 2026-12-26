@@ -25,9 +25,12 @@ const CONFETTI_CHAIN := 5
 const CONFETTI_PRAISE := 3
 const DEAL_TIME := 0.28
 const MENU_SCENE := "res://scenes/menu.tscn"
+const DAILY_SCENE := "res://scenes/daily.tscn"
 const NONE := -1
 
 var state: GameState
+
+var _is_daily: bool = Session.mode == Session.DAILY
 
 var _board_view: BoardView
 var _piece_views: Array[PieceView] = []
@@ -95,14 +98,14 @@ func _ready() -> void:
 
 	_over_panel = _make_over_panel()
 	add_child(_over_panel)
-	_settings = SettingsPanel.new(true)
+	_settings = SettingsPanel.new(true, not _is_daily)
 	_settings.new_game_requested.connect(_new_run)
 	_settings.menu_requested.connect(_go_to_menu)
 	_settings.look_changed.connect(_redraw_pieces)
 	add_child(_settings)
 
-	var saved := GameState.from_dict(Save.classic_run)
-	if saved != null:
+	var saved := GameState.from_dict(Save.daily_run if _is_daily else Save.classic_run)
+	if saved != null and (not _is_daily or saved.day == Daily.today()):
 		start_state(saved)
 	else:
 		_new_run()
@@ -129,7 +132,7 @@ func _notification(what: int) -> void:
 
 ## The run is already saved after every move.
 func _go_to_menu() -> void:
-	get_tree().change_scene_to_file(MENU_SCENE)
+	get_tree().change_scene_to_file(DAILY_SCENE if _is_daily else MENU_SCENE)
 
 
 func _redraw_pieces() -> void:
@@ -162,6 +165,15 @@ func _input(event: InputEvent) -> void:
 func _new_run() -> void:
 	if _finger != NONE:
 		_cancel_drag()
+	if _is_daily:
+		var day := Daily.today()
+		var allowed: bool = Save.daily.start_attempt(day)
+		start_state(GameState.new(day, day))
+		if allowed:
+			_save_run()
+		else:
+			_go_to_menu.call_deferred()
+		return
 	var picker := RandomNumberGenerator.new()
 	picker.randomize()
 	start_state(GameState.new(picker.randi()))
@@ -169,7 +181,11 @@ func _new_run() -> void:
 
 
 func _save_run() -> void:
-	Save.classic_run = {} if state.is_over else state.to_dict()
+	var run := {} if state.is_over else state.to_dict()
+	if _is_daily:
+		Save.daily_run = run
+	else:
+		Save.classic_run = run
 	Save.write()
 
 
@@ -191,6 +207,10 @@ func _update_best() -> bool:
 
 
 func _show_best() -> void:
+	if _is_daily:
+		_best_label.text = tr("DAILY_TARGET") % Daily.target_score()
+		_over_best.text = tr("DAILY_STAMPED") if Save.daily.stamps.has(state.day) else _best_label.text
+		return
 	_best_label.text = tr("BEST") % Save.best_classic
 	_over_best.text = _best_label.text
 
@@ -402,7 +422,12 @@ func _drop() -> void:
 	_piece_views[slot].hide()
 	_board_view.queue_redraw()
 	_play_move_effects(result, landed)
-	if _update_best():
+	if _is_daily:
+		if Save.daily.report_score(state.day, state.scoring.score):
+			_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
+			_popups.show_stamped(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
+		_show_best()
+	elif _update_best():
 		_popups.show_new_best(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
 	_save_run()
 	if result.dealt:
@@ -454,9 +479,9 @@ func _make_over_panel() -> Control:
 	_over_best = UiKit.label("", 40, Color.WHITE)
 	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_over_best)
-	var again := UiKit.button("PLAY_AGAIN", Paper.theme.pieces[2], 46)
+	var again := UiKit.button("CONTINUE" if _is_daily else "PLAY_AGAIN", Paper.theme.pieces[2], 46)
 	again.custom_minimum_size = Vector2(340, 110)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	again.pressed.connect(_new_run)
+	again.pressed.connect(_go_to_menu if _is_daily else _new_run)
 	column.add_child(again)
 	return made[0]

@@ -19,6 +19,8 @@ const MERCY_FACTOR := 2.0
 
 var run_seed: int
 var trays_dealt: int = 0
+## Off in the Daily Challenge, where everybody must get the same pieces.
+var mercy_on: bool = true
 
 
 func _init(new_seed: int) -> void:
@@ -31,7 +33,7 @@ func deal(board: Board, progress: float) -> Array[Piece]:
 	rng.seed = StableHash.of_ints([run_seed, trays_dealt])
 	trays_dealt += 1
 
-	var weights := weights_for(board, progress)
+	var weights := weights_for(board, progress, mercy_on)
 	for draw in MAX_DRAWS:
 		var tray := _draw_tray(rng, weights)
 		if _any_fits(board, tray):
@@ -40,8 +42,8 @@ func deal(board: Board, progress: float) -> Array[Piece]:
 
 
 ## One weight per PieceLibrary entry, with the mercy rule applied.
-static func weights_for(board: Board, progress: float) -> PackedFloat32Array:
-	var mercy := board.fill_ratio() > MERCY_FILL
+static func weights_for(board: Board, progress: float, allow_mercy: bool = true) -> PackedFloat32Array:
+	var mercy := allow_mercy and board.fill_ratio() > MERCY_FILL
 	var weights := PackedFloat32Array()
 	for entry: PieceLibrary.Entry in PieceLibrary.entries():
 		var weight := entry.weight(progress)
