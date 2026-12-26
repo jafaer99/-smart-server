@@ -14,6 +14,7 @@ const PICK_UP_TIME := 0.09
 const RETURN_TIME := 0.2
 const DIM := Color(1, 1, 1, 0.35)
 const GAME_OVER_DELAY := 0.6
+const SCORE_COUNT_TIME := 0.35
 const NONE := -1
 
 var state: GameState
@@ -23,6 +24,13 @@ var _piece_views: Array[PieceView] = []
 var _tweens: Array[Tween] = [null, null, null]
 var _restart_button: Button
 var _over_panel: Control
+var _over_score: Label
+var _score_label: Label
+var _score_tween: Tween
+var _shown_score: int = 0
+var _chain_view: ChainView
+var _popups: Popups
+var _feedback: Feedback
 var _over_tween: Tween
 var _tray_rect: Rect2
 
@@ -35,6 +43,9 @@ var _lift: float = 0.0
 
 
 func _ready() -> void:
+	_feedback = Feedback.new()
+	add_child(_feedback)
+
 	_board_view = BoardView.new()
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board_view)
@@ -42,10 +53,26 @@ func _ready() -> void:
 	_restart_button = _make_button("إعادة")
 	add_child(_restart_button)
 
+	_score_label = Label.new()
+	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_score_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_score_label.add_theme_font_size_override("font_size", 80)
+	_score_label.add_theme_color_override("font_color", Paper.TEXT)
+	add_child(_score_label)
+	_chain_view = ChainView.new()
+	add_child(_chain_view)
+
 	for slot in GameState.TRAY_SIZE:
 		var view := PieceView.new()
 		add_child(view)
 		_piece_views.append(view)
+
+	_popups = Popups.new()
+	_popups.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_popups.z_index = 1
+	add_child(_popups)
 
 	_over_panel = _make_over_panel()
 	add_child(_over_panel)
@@ -98,13 +125,51 @@ func start_state(new_state: GameState) -> void:
 	_over_panel.hide()
 	_board_view.board = state.board
 	_board_view.stop_clear()
+	_popups.clear_all()
+	_chain_view.show_chain(state.scoring.chain, state.scoring.misses)
+	if _score_tween != null:
+		_score_tween.kill()
+	_set_shown_score(state.scoring.score)
 	_show_tray()
 
 
+## Everything the player sees, hears and feels after a move.
+func _play_move_effects(result: MoveResult) -> void:
+	var scoring := state.scoring
+	if _score_tween != null:
+		_score_tween.kill()
+	_score_tween = create_tween()
+	_score_tween.tween_method(_set_shown_score, _shown_score, scoring.score, SCORE_COUNT_TIME)
+	_chain_view.show_chain(scoring.chain, scoring.misses)
+	if result.lines.count() == 0:
+		_feedback.drop()
+		return
+	_feedback.clear(result.chain)
+	_chain_view.pop()
+	_board_view.play_clear(result.cleared)
+	# Points float where the lines were; praise sits in the middle of the board.
+	var sum := Vector2.ZERO
+	for cell: Vector2i in result.cleared:
+		sum += Vector2(cell) + Vector2(0.5, 0.5)
+	var spot := _board_view.position + sum / result.cleared.size() * _board_view.cell_size
+	var middle := _board_view.position + _board_view.size / 2.0
+	if result.praise_level() > 0:
+		_popups.show_praise(result.praise_level(), middle - Vector2(0, 60))
+		spot = middle + Vector2(0, 60)
+	_popups.show_points(result.line_points + result.bonus, spot)
+
+
+func _set_shown_score(value: int) -> void:
+	_shown_score = value
+	_score_label.text = str(value)
+
+
 func _show_game_over() -> void:
+	_over_score.text = str(state.scoring.score)
 	_over_tween = create_tween()
 	_over_tween.tween_interval(GAME_OVER_DELAY)
 	_over_tween.tween_callback(_over_panel.show)
+	_over_tween.tween_callback(_feedback.game_over)
 
 
 # --- Layout ----------------------------------------------------------------
@@ -127,6 +192,9 @@ func _layout() -> void:
 	_tray_rect = Rect2(_board_view.position.x, tray_top, side, safe.end.y - tray_top)
 	_restart_button.size = Vector2(190, 76)
 	_restart_button.position = Vector2(safe.end.x - MARGIN - 190.0, safe.position.y + 40.0)
+	_score_label.size = Vector2(safe.size.x - 440.0, 110)
+	_score_label.position = Vector2(safe.position.x + 220.0, safe.position.y + 40.0)
+	_chain_view.position = safe.position + Vector2(MARGIN, 40.0)
 	_show_tray()
 
 
@@ -189,6 +257,7 @@ func _start_drag(finger: int, pos: Vector2) -> void:
 			_pick_up_pos = view.position
 			view.lifted = true
 			view.z_index = 1
+			_feedback.pickup()
 			_tweens[slot] = create_tween()
 			_tweens[slot].tween_method(_set_lift, 0.0, 1.0, PICK_UP_TIME)
 			return
@@ -232,8 +301,7 @@ func _drop() -> void:
 	_kill_tween(slot)
 	_piece_views[slot].hide()
 	_board_view.queue_redraw()
-	if result.lines.count() > 0:
-		_board_view.play_clear(result.cleared)
+	_play_move_effects(result)
 	if result.dealt:
 		_show_tray()
 	else:
@@ -297,6 +365,11 @@ func _make_over_panel() -> Control:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 64)
 	box.add_child(title)
+	_over_score = Label.new()
+	_over_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_over_score.add_theme_font_size_override("font_size", 120)
+	_over_score.add_theme_color_override("font_color", Paper.PIECES[1])
+	box.add_child(_over_score)
 	var again := _make_button("العب مجددًا")
 	again.custom_minimum_size = Vector2(340, 110)
 	again.add_theme_font_size_override("font_size", 44)

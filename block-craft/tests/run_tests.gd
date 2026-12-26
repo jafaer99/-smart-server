@@ -11,8 +11,11 @@ func _initialize() -> void:
 	_test_piece()
 	_test_board()
 	_test_lines()
+	_test_scoring()
 	_test_run()
 	await _test_dragging()
+	# Let the freed scene and its sounds go away before quitting.
+	await create_timer(0.2).timeout
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -79,6 +82,45 @@ func _test_lines() -> void:
 	check(not board.is_empty_at(Vector2i(0, 7)), "other cells stay")
 
 
+## Scores a pretend move with the given number of cleared rows.
+func _score_move(scoring: Scoring, line_count: int, empty: bool = false) -> MoveResult:
+	var result := MoveResult.new()
+	result.lines = Lines.new()
+	for i in line_count:
+		result.lines.rows.append(i)
+	result.board_empty = empty
+	scoring.apply(result, 4)
+	return result
+
+
+func _test_scoring() -> void:
+	var expected: Array[int] = [0, 10, 30, 60, 100, 150, 200, 250]
+	for i in expected.size():
+		check(Scoring.points_for_lines(i) == expected[i], "points for %d lines" % i)
+
+	var scoring := Scoring.new()
+	check(_score_move(scoring, 0).total == 4 and scoring.chain == 0, "placing scores 1 per cell")
+	check(_score_move(scoring, 1).total == 14, "first clear is not multiplied")
+	_score_move(scoring, 1)
+	_score_move(scoring, 1)
+	check(_score_move(scoring, 2).line_points == 120, "2 lines at chain x4 give 120")
+	_score_move(scoring, 0)
+	_score_move(scoring, 0)
+	check(scoring.chain == 4 and scoring.misses == 2, "chain survives 2 misses")
+	_score_move(scoring, 1)
+	check(scoring.chain == 5 and scoring.misses == 0, "a clear resets the misses")
+	for i in 3:
+		_score_move(scoring, 0)
+	check(scoring.chain == 0, "chain breaks after 3 misses")
+	for i in 12:
+		_score_move(scoring, 1)
+	check(scoring.chain == 10, "chain stops at x10")
+	var full := _score_move(scoring, 1, true)
+	check(full.bonus == 300 and full.total == 4 + 100 + 300, "empty board bonus is not multiplied")
+	check(full.praise_level() == 4 and _score_move(scoring, 2).praise_level() == 1, "praise levels")
+	check(_score_move(scoring, 1).praise_level() == 0, "no praise for one line")
+
+
 func _test_run() -> void:
 	var single := Piece.from_rows(["X"], 0)
 	var big := Piece.from_rows(["XXX", "XXX", "XXX"], 1)
@@ -99,6 +141,7 @@ func _test_run() -> void:
 	var last := run.play(0, Vector2i(7, 7))
 	check(last.lines.count() == 16 and last.cleared.size() == 64, "a full board clears completely")
 	check(not run.is_over, "game over is checked after clearing")
+	check(last.board_empty and run.scoring.score == 1 + 700 + 300, "full board clear is scored")
 
 	# Only scattered holes left: the 3x3 fits nowhere.
 	run = GameState.new(5)
@@ -202,6 +245,8 @@ func _test_dragging() -> void:
 	_touch(0, good, false)
 	check(run.board.is_empty_at(Vector2i(0, 7)) and run.board.is_empty_at(Vector2i(7, 7)), "row clears after the drop")
 	check(run.board.get_cell(Vector2i(6, 6)) == 1, "the row above stays")
+	await create_timer(0.5).timeout
+	check(game._score_label.text == "18" and game._chain_view.visible, "score and chain are shown")
 
 	# Game over: the panel appears, blocks dragging, and restarts the run.
 	run = GameState.new(1)

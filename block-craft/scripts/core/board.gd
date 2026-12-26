@@ -30,6 +30,10 @@ func is_empty_at(cell: Vector2i) -> bool:
 	return is_inside(cell) and get_cell(cell) == EMPTY
 
 
+func is_empty() -> bool:
+	return _cells.count(EMPTY) == _cells.size()
+
+
 ## True if every cell of the piece lands on an empty board cell.
 func can_place(piece: Piece, origin: Vector2i) -> bool:
 	for offset: Vector2i in piece.cells:

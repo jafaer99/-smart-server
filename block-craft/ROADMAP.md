@@ -3,7 +3,7 @@
 - [x] 0. Setup and first APK
 - [x] 1. Board and dragging
 - [x] 2. Core loop: tray, clearing, game over, restart
-- [ ] 3. Scoring, chain, praise words, sound and vibration
+- [x] 3. Scoring, chain, praise words, sound and vibration
 - [ ] 4. Piece dealer: data-driven pieces, weights, seed, fairness
 - [ ] 5. Save and resume, best score, settings, Arabic/English
 - [ ] 6. Paper-craft visuals, main menu, themes

@@ -1,6 +1,6 @@
 class_name GameState
 extends RefCounted
-## One run of the game: board, tray of 3, clearing and game over.
+## One run of the game: board, tray of 3, clearing, score and game over.
 ## Pure logic, no nodes, so it can be tested headless.
 
 const TRAY_SIZE := 3
@@ -19,6 +19,7 @@ const SAMPLES: Array = [
 var board := Board.new()
 ## Always TRAY_SIZE entries; null means that piece was already placed.
 var tray: Array[Piece] = []
+var scoring := Scoring.new()
 var is_over: bool = false
 
 var _rng := RandomNumberGenerator.new()
@@ -41,6 +42,8 @@ func play(slot: int, origin: Vector2i) -> MoveResult:
 	for cell: Vector2i in result.lines.cells():
 		result.cleared[cell] = board.get_cell(cell)
 	board.clear_lines(result.lines)
+	result.board_empty = result.lines.count() > 0 and board.is_empty()
+	scoring.apply(result, piece.cells.size())
 	if tray.count(null) == TRAY_SIZE:
 		_deal()
 		result.dealt = true
