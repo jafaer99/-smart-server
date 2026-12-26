@@ -12,6 +12,8 @@ func _initialize() -> void:
 	_test_board()
 	_test_lines()
 	_test_scoring()
+	_test_pieces_data()
+	_test_dealer()
 	_test_run()
 	await _test_dragging()
 	# Let the freed scene and its sounds go away before quitting.
@@ -119,6 +121,99 @@ func _test_scoring() -> void:
 	check(full.bonus == 300 and full.total == 4 + 100 + 300, "empty board bonus is not multiplied")
 	check(full.praise_level() == 4 and _score_move(scoring, 2).praise_level() == 1, "praise levels")
 	check(_score_move(scoring, 1).praise_level() == 0, "no praise for one line")
+
+
+func _test_pieces_data() -> void:
+	var orientations := {
+		"single": 1, "domino": 2, "line3": 2, "corner3": 4, "square2": 1, "line4": 2,
+		"l4": 8, "t4": 4, "sz4": 4, "line5": 2, "corner5": 4, "rect6": 2, "square3": 1,
+	}
+	var found := {}
+	var shapes := {}
+	for entry: PieceLibrary.Entry in PieceLibrary.entries():
+		found[entry.family] = found.get(entry.family, 0) + 1
+		shapes[str(entry.piece.cells)] = true
+	check(found == orientations, "every family has the right orientations")
+	check(shapes.size() == 37, "37 different shapes")
+	check(PieceLibrary.create("rect6_0", 4).cells.size() == 6, "pieces can be made by id")
+
+
+func _tray_ids(tray: Array[Piece]) -> Array[String]:
+	var ids: Array[String] = []
+	for piece: Piece in tray:
+		ids.append("%s/%d" % [piece.id, piece.color])
+	return ids
+
+
+func _test_dealer() -> void:
+	check(StableHash.of_ints([1]) == StableHash.of_ints([1]) and StableHash.of_ints([1, 2]) != StableHash.of_ints([2, 1]), "stable hash")
+	var empty := Board.new()
+
+	# Same seed, same pieces; and an unusual board only changes its own tray.
+	var a := Dealer.new(20261225)
+	var b := Dealer.new(20261225)
+	var crowded := Board.new()
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			if (x + y) % 2 == 0:
+				crowded.place(Piece.from_rows(["X"], 0), Vector2i(x, y))
+	var same := true
+	for i in 50:
+		same = same and _tray_ids(a.deal(empty, 0.0)) == _tray_ids(b.deal(empty, 0.0))
+	check(same, "same seed gives the same 50 trays")
+	a.deal(crowded, 0.0)
+	b.deal(empty, 0.0)
+	check(_tray_ids(a.deal(empty, 0.0)) == _tray_ids(b.deal(empty, 0.0)), "later trays stay the same")
+	check(_tray_ids(Dealer.new(1).deal(empty, 0.0)) != _tray_ids(Dealer.new(2).deal(empty, 0.0)), "other seed, other pieces")
+
+	_check_weights(0.0, "start")
+	_check_weights(1.0, "late")
+	check(PieceLibrary.progress_for(1500) == 0.5 and PieceLibrary.progress_for(9000) == 1.0, "progress ends at 3000 points")
+
+	# Only single holes are left, so nearly every draw fails. 50% full: no mercy.
+	var dealer := Dealer.new(3)
+	var unfair := 0
+	var triples := 0
+	for i in 500:
+		var tray := dealer.deal(crowded, 1.0)
+		if not tray.any(crowded.fits_anywhere):
+			unfair += 1
+		if tray[0].id == tray[1].id and tray[1].id == tray[2].id:
+			triples += 1
+	check(unfair == 0, "every tray has a piece that fits, even on the worst board")
+	check(triples == 0, "never 3 equal pieces")
+	check(Dealer.weights_for(crowded, 0.0) == Dealer.weights_for(empty, 0.0), "no mercy at 50% full")
+
+	# 6 full rows = 75%: a line5 fits lying down but not standing up.
+	var full := Board.new()
+	_fill(full, Rect2i(0, 0, 8, 6))
+	var normal := Dealer.weights_for(empty, 0.0)
+	var mercy := Dealer.weights_for(full, 0.0)
+	var right := true
+	for i in normal.size():
+		var fits := full.fits_anywhere(PieceLibrary.entries()[i].piece)
+		right = right and is_equal_approx(mercy[i], normal[i] * (2.0 if fits else 1.0))
+	check(right, "mercy doubles exactly the pieces that fit")
+
+
+## Deals many trays and compares how often each family comes with its weight.
+func _check_weights(progress: float, what: String) -> void:
+	var wanted := {}
+	var total := 0.0
+	for entry: PieceLibrary.Entry in PieceLibrary.entries():
+		wanted[entry.family] = wanted.get(entry.family, 0.0) + entry.weight(progress)
+		total += entry.weight(progress)
+	var dealer := Dealer.new(99)
+	var board := Board.new()
+	var got := {}
+	for i in 5000:
+		for piece: Piece in dealer.deal(board, progress):
+			var family := piece.id.get_slice("_", 0)
+			got[family] = got.get(family, 0) + 1
+	var worst := 0.0
+	for family: String in wanted:
+		worst = maxf(worst, absf(got.get(family, 0) / 15000.0 - wanted[family] / total))
+	check(worst < 0.012, "%s weights match the table (off by %.4f)" % [what, worst])
 
 
 func _test_run() -> void:

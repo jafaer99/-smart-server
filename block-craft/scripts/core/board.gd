@@ -34,6 +34,10 @@ func is_empty() -> bool:
 	return _cells.count(EMPTY) == _cells.size()
 
 
+func fill_ratio() -> float:
+	return 1.0 - float(_cells.count(EMPTY)) / _cells.size()
+
+
 ## True if every cell of the piece lands on an empty board cell.
 func can_place(piece: Piece, origin: Vector2i) -> bool:
 	for offset: Vector2i in piece.cells:

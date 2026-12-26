@@ -2,10 +2,22 @@ class_name Piece
 extends RefCounted
 ## A piece shape: cell offsets from its top-left corner, plus a color index.
 
+## Entry id in PieceLibrary, e.g. "l4_2". Empty for hand-made pieces in tests.
+var id: String = ""
 var cells: Array[Vector2i] = []
 var color: int = 0
 ## Bounding box, in cells.
 var size: Vector2i = Vector2i.ZERO
+
+
+## The same shape in another color.
+func with_color(color_index: int) -> Piece:
+	var copy := Piece.new()
+	copy.id = id
+	copy.cells = cells
+	copy.size = size
+	copy.color = color_index
+	return copy
 
 
 ## Builds a piece from text rows, e.g. ["X.", "XX"]. "X" is a filled cell.

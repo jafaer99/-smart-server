@@ -1,0 +1,19 @@
+{
+	"late_score": 3000,
+	"small_families": ["single", "domino", "line3"],
+	"families": [
+		{"id": "single", "weight_start": 2, "weight_late": 1, "shapes": [["X"]]},
+		{"id": "domino", "weight_start": 3, "weight_late": 2, "shapes": [["XX"], ["X", "X"]]},
+		{"id": "line3", "weight_start": 4, "weight_late": 3, "shapes": [["XXX"], ["X", "X", "X"]]},
+		{"id": "corner3", "weight_start": 4, "weight_late": 3, "shapes": [["XX", "X."], ["XX", ".X"], [".X", "XX"], ["X.", "XX"]]},
+		{"id": "square2", "weight_start": 4, "weight_late": 4, "shapes": [["XX", "XX"]]},
+		{"id": "line4", "weight_start": 3, "weight_late": 3, "shapes": [["XXXX"], ["X", "X", "X", "X"]]},
+		{"id": "l4", "weight_start": 3, "weight_late": 4, "shapes": [["X.", "X.", "XX"], ["XXX", "X.."], ["XX", ".X", ".X"], ["..X", "XXX"], [".X", ".X", "XX"], ["X..", "XXX"], ["XX", "X.", "X."], ["XXX", "..X"]]},
+		{"id": "t4", "weight_start": 2, "weight_late": 3, "shapes": [["XXX", ".X."], [".X", "XX", ".X"], [".X.", "XXX"], ["X.", "XX", "X."]]},
+		{"id": "sz4", "weight_start": 2, "weight_late": 3, "shapes": [[".XX", "XX."], ["X.", "XX", ".X"], ["XX.", ".XX"], [".X", "XX", "X."]]},
+		{"id": "line5", "weight_start": 2, "weight_late": 3, "shapes": [["XXXXX"], ["X", "X", "X", "X", "X"]]},
+		{"id": "corner5", "weight_start": 2, "weight_late": 3, "shapes": [["XXX", "X..", "X.."], ["XXX", "..X", "..X"], ["..X", "..X", "XXX"], ["X..", "X..", "XXX"]]},
+		{"id": "rect6", "weight_start": 2, "weight_late": 3, "shapes": [["XXX", "XXX"], ["XX", "XX", "XX"]]},
+		{"id": "square3", "weight_start": 1, "weight_late": 2, "shapes": [["XXX", "XXX", "XXX"]]}
+	]
+}

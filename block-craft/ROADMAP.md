@@ -4,7 +4,7 @@
 - [x] 1. Board and dragging
 - [x] 2. Core loop: tray, clearing, game over, restart
 - [x] 3. Scoring, chain, praise words, sound and vibration
-- [ ] 4. Piece dealer: data-driven pieces, weights, seed, fairness
+- [x] 4. Piece dealer: data-driven pieces, weights, seed, fairness
 - [ ] 5. Save and resume, best score, settings, Arabic/English
 - [ ] 6. Paper-craft visuals, main menu, themes
 - [ ] 7. Daily Challenge
