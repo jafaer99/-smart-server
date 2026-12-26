@@ -10,6 +10,8 @@ var _failures: int = 0
 func _initialize() -> void:
 	_test_piece()
 	_test_board()
+	_test_lines()
+	_test_run()
 	await _test_dragging()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -50,48 +52,186 @@ func _test_board() -> void:
 	check(not board.fits_anywhere(Piece.from_rows(["XX"], 0)), "domino does not")
 
 
+## Fills a rectangle of cells, one single square at a time.
+func _fill(board: Board, area: Rect2i) -> void:
+	var single := Piece.from_rows(["X"], 3)
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			board.place(single, Vector2i(x, y))
+
+
+func _test_lines() -> void:
+	var board := Board.new()
+	var single := Piece.from_rows(["X"], 0)
+	# Row 2 and column 5 are full except for the cell where they cross.
+	_fill(board, Rect2i(0, 2, 5, 1))
+	_fill(board, Rect2i(6, 2, 2, 1))
+	_fill(board, Rect2i(5, 0, 1, 2))
+	_fill(board, Rect2i(5, 3, 1, 5))
+	_fill(board, Rect2i(0, 7, 1, 1))
+	check(board.full_lines().count() == 0, "nothing full yet")
+	var preview := board.lines_after(single, Vector2i(5, 2))
+	check(preview.rows == [2] and preview.cols == [5], "preview finds the row and the column")
+	check(board.is_empty_at(Vector2i(5, 2)), "preview changes nothing")
+	board.place(single, Vector2i(5, 2))
+	check(board.clear_lines(board.full_lines()).size() == 15, "crossing cell is counted once")
+	check(board.is_empty_at(Vector2i(0, 2)) and board.is_empty_at(Vector2i(5, 7)), "both lines are empty")
+	check(not board.is_empty_at(Vector2i(0, 7)), "other cells stay")
+
+
+func _test_run() -> void:
+	var single := Piece.from_rows(["X"], 0)
+	var big := Piece.from_rows(["XXX", "XXX", "XXX"], 1)
+
+	var run := GameState.new(5)
+	run.tray.assign([single, single, single])
+	check(not run.play(0, Vector2i(0, 0)).dealt, "no new pieces after the first drop")
+	check(run.play(0, Vector2i(3, 3)) == null, "an empty slot can't be played")
+	check(run.play(1, Vector2i(0, 0)) == null and run.tray[1] == single, "a refused piece stays in the tray")
+	run.play(1, Vector2i(1, 0))
+	check(run.play(2, Vector2i(2, 0)).dealt and run.tray.count(null) == 0, "3 new pieces after the third")
+
+	# The move that fills the last hole clears first, so the run goes on.
+	run = GameState.new(5)
+	_fill(run.board, Rect2i(0, 0, 7, 8))
+	_fill(run.board, Rect2i(7, 0, 1, 7))
+	run.tray.assign([single, big, null])
+	var last := run.play(0, Vector2i(7, 7))
+	check(last.lines.count() == 16 and last.cleared.size() == 64, "a full board clears completely")
+	check(not run.is_over, "game over is checked after clearing")
+
+	# Only scattered holes left: the 3x3 fits nowhere.
+	run = GameState.new(5)
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			if (x + y) % 2 == 0:
+				run.board.place(single, Vector2i(x, y))
+	run.tray.assign([single, big, null])
+	run.play(0, Vector2i(1, 0))
+	check(run.is_over, "game over when nothing fits")
+
+	# Bot plays many random runs: a deal must always leave a legal move.
+	var stuck_after_deal := 0
+	var finished := 0
+	for run_seed in 60:
+		run = GameState.new(run_seed)
+		var picker := RandomNumberGenerator.new()
+		picker.seed = run_seed
+		for step in 400:
+			var move := _random_move(run, picker)
+			if move.is_empty():
+				break
+			var result := run.play(move[0], move[1])
+			if result.dealt and run.is_over:
+				stuck_after_deal += 1
+			if run.is_over:
+				finished += 1
+				break
+	check(stuck_after_deal == 0, "a fresh deal always has a legal move")
+	check(finished > 0, "runs do end")
+
+	var a := GameState.new(77)
+	var b := GameState.new(77)
+	var same := true
+	for slot in GameState.TRAY_SIZE:
+		same = same and a.tray[slot].cells == b.tray[slot].cells
+	check(same, "same seed gives the same pieces")
+
+
+func _random_move(run: GameState, picker: RandomNumberGenerator) -> Array:
+	var moves: Array = []
+	for slot in GameState.TRAY_SIZE:
+		if run.tray[slot] == null:
+			continue
+		for y in Board.SIZE:
+			for x in Board.SIZE:
+				if run.board.can_place(run.tray[slot], Vector2i(x, y)):
+					moves.append([slot, Vector2i(x, y)])
+	return [] if moves.is_empty() else moves[picker.randi_range(0, moves.size() - 1)]
+
+
 ## Plays the real scene with simulated fingers.
 func _test_dragging() -> void:
 	var game: Control = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
-	var board: Board = game.board
+	var square := Piece.from_rows(["XX", "XX"], 1)
+	var big := Piece.from_rows(["XXX", "XXX", "XXX"], 4)
+	var run := GameState.new(1)
+	_fill(run.board, Rect2i(0, 7, 6, 1))
+	run.tray.assign([Piece.from_rows(["X.", "X.", "XX"], 0), square, big])
+	game.start_state(run)
 	var view: BoardView = game._board_view
-	var held: PieceView = game._piece_view
-	var tray: Vector2 = game._tray_rect.get_center()
-
-	# First sample is the L (2x3). Aim its top-left cell at the board's (3, 4),
-	# a bit off-center to check snapping.
 	var cell := view.cell_size
-	var aim := view.position + Vector2(3, 4) * cell + Vector2(cell, cell * 4.5) + Vector2(20, -20)
+
+	# L (2x3) from slot 0, aimed slightly off-center to check snapping.
+	var held: PieceView = game._piece_views[0]
+	var tray: Vector2 = game._slot_rect(0).get_center()
+	var aim := _finger_for(game, run.tray[0], Vector2i(3, 4)) + Vector2(20, -20)
 	_touch(0, tray, true)
 	_drag(0, aim)
 	await create_timer(0.2).timeout
 	check(is_equal_approx(held.cell_size, cell), "held piece grows to board size")
-	check(is_equal_approx(held.position.y + held.pixel_size().y + cell * 1.5, aim.y), "floats 1.5 cells above the finger")
+	check(is_equal_approx(held.position.y + held.pixel_size().y + cell * game.LIFT_CELLS, aim.y), "floats above the finger")
 	check(view._ghost_piece != null and view._ghost_origin == Vector2i(3, 4), "ghost shows the landing spot")
-	_touch(1, tray, true)
-	_touch(1, tray, false)
-	await process_frame
-	check(game._finger == 0, "second finger is ignored")
+	_touch(1, game._slot_rect(1).get_center(), true)
+	_touch(1, game._slot_rect(1).get_center(), false)
+	check(game._finger == 0 and game._held == 0, "second finger is ignored")
 	_touch(0, aim, false)
-	await process_frame
-	check(board.get_cell(Vector2i(3, 4)) == 0 and board.get_cell(Vector2i(4, 6)) == 0, "piece lands on the ghost")
-	check(view._ghost_piece == null, "ghost disappears after the drop")
+	check(run.board.get_cell(Vector2i(3, 4)) == 0 and run.board.get_cell(Vector2i(4, 6)) == 0, "piece lands on the ghost")
+	check(view._ghost_piece == null and not held.visible, "ghost and tray piece disappear")
 
-	# Second sample is the 2x2 square: drop it on top of the L.
-	var second := held.piece
+	# Square onto the L: refused.
+	held = game._piece_views[1]
 	var home := held.position
-	var bad := view.position + Vector2(3, 5) * cell + Vector2(cell, cell * 3.5)
-	_touch(0, tray, true)
+	var bad := _finger_for(game, square, Vector2i(3, 5))
+	_touch(0, game._slot_rect(1).get_center(), true)
 	_drag(0, bad)
 	await create_timer(0.2).timeout
 	check(view._ghost_piece == null, "no ghost on an invalid spot")
 	_touch(0, bad, false)
-	await create_timer(0.4).timeout
-	check(held.piece == second and held.position.is_equal_approx(home), "invalid drop returns to the tray")
-	check(board.is_empty_at(Vector2i(4, 5)), "invalid drop places nothing")
+	await create_timer(0.3).timeout
+	check(run.tray[1] == square and held.position.is_equal_approx(home), "invalid drop returns to the tray")
+
+	# Square into the bottom right corner completes row 7.
+	var good := _finger_for(game, square, Vector2i(6, 6))
+	_touch(0, game._slot_rect(1).get_center(), true)
+	_drag(0, good)
+	await create_timer(0.2).timeout
+	check(view._highlight.size() == 8, "the row about to clear is highlighted")
+	_touch(0, good, false)
+	check(run.board.is_empty_at(Vector2i(0, 7)) and run.board.is_empty_at(Vector2i(7, 7)), "row clears after the drop")
+	check(run.board.get_cell(Vector2i(6, 6)) == 1, "the row above stays")
+
+	# Game over: the panel appears, blocks dragging, and restarts the run.
+	run = GameState.new(1)
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			if (x + y) % 2 == 0:
+				run.board.place(Piece.from_rows(["X"], 0), Vector2i(x, y))
+	run.tray.assign([Piece.from_rows(["X"], 0), big, null])
+	game.start_state(run)
+	check(game._piece_views[1].modulate.a < 0.5 and game._piece_views[0].modulate.a == 1.0, "only the piece that can't fit is dimmed")
+	var spot := _finger_for(game, run.tray[0], Vector2i(1, 0))
+	_touch(0, game._slot_rect(0).get_center(), true)
+	_drag(0, spot)
+	_touch(0, spot, false)
+	check(run.is_over, "last move ends the run")
+	await create_timer(0.8).timeout
+	check(game._over_panel.visible, "game over panel is shown")
+	_touch(0, game._slot_rect(1).get_center(), true)
+	check(game._finger == game.NONE, "no dragging after game over")
+	_touch(0, game._slot_rect(1).get_center(), false)
+	game._new_run()
+	check(not game._over_panel.visible and not game.state.is_over and game.state.board.is_empty_at(Vector2i(0, 0)), "restart gives a clean board")
 	game.queue_free()
+
+
+## Where the finger must be to hold the piece exactly over a board cell.
+func _finger_for(game: Control, piece: Piece, origin: Vector2i) -> Vector2:
+	var cell: float = game._board_view.cell_size
+	return game._board_view.position + Vector2(origin) * cell \
+		+ Vector2(piece.size.x * cell / 2.0, (piece.size.y + game.LIFT_CELLS) * cell)
 
 
 func _touch(index: int, pos: Vector2, pressed: bool) -> void:

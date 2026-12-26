@@ -54,3 +54,41 @@ func fits_anywhere(piece: Piece) -> bool:
 			if can_place(piece, Vector2i(x, y)):
 				return true
 	return false
+
+
+## Rows and columns that are full right now.
+func full_lines() -> Lines:
+	return _find_lines({})
+
+
+## Rows and columns that would be full if the piece were placed at origin.
+func lines_after(piece: Piece, origin: Vector2i) -> Lines:
+	var extra := {}
+	for offset: Vector2i in piece.cells:
+		extra[origin + offset] = true
+	return _find_lines(extra)
+
+
+## Empties the given lines together and returns every cell that was removed.
+func clear_lines(lines: Lines) -> Array[Vector2i]:
+	var removed := lines.cells()
+	for cell: Vector2i in removed:
+		_cells[cell.y * SIZE + cell.x] = EMPTY
+	return removed
+
+
+func _find_lines(extra: Dictionary) -> Lines:
+	var lines := Lines.new()
+	for i in SIZE:
+		var row_full := true
+		var col_full := true
+		for j in SIZE:
+			var in_row := Vector2i(j, i)
+			var in_col := Vector2i(i, j)
+			row_full = row_full and (get_cell(in_row) != EMPTY or extra.has(in_row))
+			col_full = col_full and (get_cell(in_col) != EMPTY or extra.has(in_col))
+		if row_full:
+			lines.rows.append(i)
+		if col_full:
+			lines.cols.append(i)
+	return lines
