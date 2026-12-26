@@ -39,7 +39,7 @@ func _ready() -> void:
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board_view)
 
-	_restart_button = _make_button("Restart")
+	_restart_button = _make_button("إعادة")
 	add_child(_restart_button)
 
 	for slot in GameState.TRAY_SIZE:
@@ -269,6 +269,8 @@ func _kill_tween(slot: int) -> void:
 
 
 # --- Widgets ---------------------------------------------------------------
+# Arabic text is fixed here for now; Milestone 5 moves all text to translations.
+# Glyphs come from the phone's own Arabic font until a game font is added.
 
 func _make_button(text: String) -> Button:
 	var button := Button.new()
@@ -291,11 +293,11 @@ func _make_over_panel() -> Control:
 	box.add_theme_constant_override("separation", 40)
 	center.add_child(box)
 	var title := Label.new()
-	title.text = "No more moves"
+	title.text = "لا توجد حركات أخرى"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 64)
 	box.add_child(title)
-	var again := _make_button("Play again")
+	var again := _make_button("العب مجددًا")
 	again.custom_minimum_size = Vector2(340, 110)
 	again.add_theme_font_size_override("font_size", 44)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
