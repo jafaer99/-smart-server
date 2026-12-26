@@ -3,6 +3,8 @@ extends Button
 ## Settings button with a gear drawn in code.
 
 const TEETH := 8
+## The drawing is smaller than the button, so it stays easy to tap.
+const DRAWN_SIZE := 0.24
 
 
 func _init() -> void:
@@ -12,7 +14,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	var center := size / 2.0
-	var radius := minf(size.x, size.y) * 0.36
+	var radius := minf(size.x, size.y) * DRAWN_SIZE
 	var color := Color(Paper.theme.text, 0.95 if button_pressed else 0.75)
 	for i in TEETH:
 		draw_set_transform(center, TAU * i / TEETH)

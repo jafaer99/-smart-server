@@ -8,15 +8,18 @@ const CLEAR_MS := 45
 const PITCH_STEP := 1.0594631
 ## Quiet enough to stay behind the sounds.
 const MUSIC_DB := -12.0
+## Moving pieces happens all the time, so these two are softer than the rest.
+const SOUND_DB := {"pickup": -8.0, "drop": -7.0, "clear": 0.0, "game_over": 0.0}
 
 var _players: Dictionary = {}
 var _music: AudioStreamPlayer
 
 
 func _ready() -> void:
-	for sound: String in ["pickup", "drop", "clear", "game_over"]:
+	for sound: String in SOUND_DB:
 		var player := AudioStreamPlayer.new()
 		player.stream = load("res://assets/sounds/%s.wav" % sound)
+		player.volume_db = SOUND_DB[sound]
 		add_child(player)
 		_players[sound] = player
 	_music = AudioStreamPlayer.new()
