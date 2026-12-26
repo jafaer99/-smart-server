@@ -1,10 +1,13 @@
 extends SceneTree
 ## Headless tests. Run from the project folder:
 ##   godot --headless -s tests/run_tests.gd
+## Faster, both at once: add "-- logic" and "-- screens".
 ## Exit code is 0 when everything passes.
 
-const ALL_TOPICS: Array[String] = ["helpers", "pin", "star", "tape", "box", "weight", "key", "limit", "chain"]
+const ALL_TOPICS: Array[String] = ["guide", "helpers", "pin", "star", "tape", "box", "weight", "key", "limit", "chain"]
 
+## Every process has its own file, so two can run at once.
+var TEST_SAVE := "user://test_save_%d.json" % OS.get_process_id()
 var _checks: int = 0
 var _failures: int = 0
 
@@ -12,34 +15,43 @@ var _failures: int = 0
 func _initialize() -> void:
 	# Autoloads become ready on the first frame. Then leave the real save alone.
 	await process_frame
-	root.get_node("Save").open("user://test_save.json")
+	root.get_node("Save").open(TEST_SAVE)
 	# No tutorial cards in the way, and short fake ads.
 	root.get_node("Save").seen.assign(ALL_TOPICS)
 	root.get_node("Ads").fake_seconds = 0.05
-	_test_piece()
-	_test_board()
-	_test_lines()
-	_test_scoring()
-	_test_pieces_data()
-	_test_dealer()
-	_test_run()
-	_test_helpers()
-	_test_saving()
-	_test_daily_logic()
-	_test_journey_logic()
-	_test_generated_levels()
-	await _test_endless()
-	await _test_dragging()
-	await _test_resume()
-	await _test_effects_and_menu()
-	await _test_daily_screens()
-	await _test_journey_screens()
-	await _test_helper_screens()
+	var part := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
+	if part != "screens":
+		_test_piece()
+		_test_board()
+		_test_lines()
+		_test_scoring()
+		_test_pieces_data()
+		_test_dealer()
+		_test_run()
+		_test_helpers()
+		_test_economy()
+		_test_saving()
+		_test_daily_logic()
+		_test_journey_logic()
+		_test_generated_levels()
+		await _test_endless()
+	if part != "logic":
+		await _test_dragging()
+		await _test_resume()
+		await _test_effects_and_menu()
+		await _test_daily_screens()
+		await _test_journey_screens()
+		await _test_helper_screens()
+		await _test_money_screens()
+		await _test_guide()
+		await _test_store()
+		await _test_real_ads()
 	# Stop the music, or the engine reports it as a leak when quitting.
 	root.get_node("Save").music_on = false
 	root.get_node("Feedback").refresh_music()
 	# Let the freed scene and its sounds go away before quitting.
 	await create_timer(0.2).timeout
+	DirAccess.remove_absolute(TEST_SAVE)
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -376,12 +388,12 @@ func _test_helper_screens() -> void:
 	var ads: Node = root.get_node("Ads")
 	save.helpers = Helpers.new()
 	save.classic_run = {}
-	save.seen.clear()
+	save.seen.assign(["guide"])
 	Session.mode = Session.CLASSIC
 	change_scene_to_file("res://scenes/game.tscn")
 	await create_timer(0.1).timeout
 	var game: Control = current_scene
-	check(game._tutorial.visible and save.seen == ["helpers"], "the helpers are explained once")
+	check(game._tutorial.visible and save.seen == ["guide", "helpers"], "the helpers are explained once")
 	game._tutorial._show_next()
 	check(not game._tutorial.visible, "then the game goes on")
 	var bar_rect: Rect2 = game._bar.get_global_rect()
@@ -438,6 +450,267 @@ func _test_helper_screens() -> void:
 	save.seen.assign(ALL_TOPICS)
 
 
+func _test_economy() -> void:
+	var economy := Economy.new()
+	check(not economy.spend(1) and economy.buttons == 0, "nothing to spend at first")
+	check(Economy.classic_reward(1250) == 12, "a Button for every 100 points")
+	check(Economy.win_reward(3, 0, 3) == 20 and Economy.win_reward(3, 1, 3) == 10 and Economy.win_reward(3, 3, 3) == 0, "a replay only pays for new stars")
+	check(Economy.win_reward(10, 0, 1) > Economy.win_reward(9, 0, 1) and Economy.win_reward(50, 0, 1) > Economy.win_reward(10, 0, 1), "hard levels pay more")
+	var chests: Array[String] = [Economy.chest_booster(1), Economy.chest_booster(2), Economy.chest_booster(3), Economy.chest_booster(4)]
+	check(chests == ["rotate", "swap", "scissors", "rotate"], "chests take turns")
+	var got: Array[int] = []
+	for day: int in [20270101, 20270101, 20270102, 20261230, 20270105, 20270106, 20270107, 20270108, 20270109, 20270110]:
+		got.append(economy.take_gift(day))
+	check(got == [20, 0, 30, 0, 40, 50, 70, 90, 150, 20], "the gift grows for 7 days, once a day, never back in time")
+	check(economy.buttons == 470, "gifts add up")
+	check(economy.buy_theme("night", 300) and not economy.buy_theme("night", 0) and not economy.buy_theme("news", 600), "a theme is bought once, with enough Buttons")
+	var goal: Dictionary = Economy.achievements()[0]
+	check(economy.claim(goal, 99) == 0 and economy.claim(goal, 100) == 30 and economy.claim(goal, 100) == 0, "an achievement pays once")
+	economy.count_up("lines", 3)
+	economy.raise_to("chain", 4)
+	economy.raise_to("chain", 2)
+	economy.theme = "night"
+	var copy := Economy.from_dict(JSON.parse_string(JSON.stringify(economy.to_dict())))
+	check(copy.to_dict() == economy.to_dict() and copy.stats == {"lines": 3, "chain": 4}, "the economy survives saving")
+	check(Economy.from_dict({"buttons": -5, "theme": "neon", "themes": 3, "stats": []}).theme == "kraft", "a damaged economy is repaired")
+	var ids: Dictionary = {}
+	for achievement: Dictionary in Economy.achievements():
+		ids[Economy.id_of(achievement)] = true
+	check(ids.size() == Economy.achievements().size(), "achievement ids are unique")
+	for id: String in Paper.THEMES:
+		var shown := Paper.load_theme(id)
+		check(shown.id == id and shown.pieces.size() == 6 and shown.square != null, "theme %s is complete" % id)
+		check(absf(shown.text.get_luminance() - shown.background.get_luminance()) > 0.4, "theme %s has readable text" % id)
+
+
+func _open(scene: String) -> Control:
+	change_scene_to_file("res://scenes/%s.tscn" % scene)
+	await create_timer(0.1).timeout
+	return current_scene
+
+
+func _test_money_screens() -> void:
+	var save: Node = root.get_node("Save")
+	var store: Node = root.get_node("Store")
+	save.economy = Economy.new()
+	save.helpers = Helpers.new()
+	save.best_classic = 2500
+	var menu := await _open("menu")
+	check(menu._gift_panel.visible, "the gift opens by itself once a day")
+	menu._gift_panel._take()
+	check(save.economy.buttons == 20 and menu._chip._number.text == "20", "the gift is paid and shown")
+	await menu._gift_panel._double(20)
+	check(save.economy.buttons == 40, "an ad doubles the gift")
+	check(menu._has_news(menu._trophies) and not menu._has_news(menu._gift), "a dot shows waiting rewards")
+	menu = await _open("menu")
+	check(not menu._gift_panel.visible, "the gift stays closed after it was taken")
+	var list := await _open("achievements")
+	list._claim({"stat": "best", "target": 2000, "reward": 40})
+	list._claim({"stat": "best", "target": 2000, "reward": 40})
+	check(save.economy.buttons == 80, "an achievement is paid once")
+
+	var shop := await _open("shop")
+	shop._buy("scissors")
+	check(save.helpers.count("scissors") == 1 and save.economy.buttons == 80, "too few Buttons buy nothing")
+	shop._buy("rotate")
+	check(save.helpers.count("rotate") == 2 and save.economy.buttons == 20, "a booster costs Buttons")
+	await shop._watch_for_buttons(30)
+	check(save.economy.buttons == 50, "an ad gives Buttons")
+	save.earn(400)
+	shop._buy("shield")
+	check(save.daily.shields == 1, "a shield can be bought")
+	shop._buy_theme("night", 300)
+	await create_timer(0.1).timeout
+	check(Paper.theme.id == "night" and save.economy.theme == "night" and save.economy.buttons == 0, "a bought theme is used at once")
+	shop = current_scene
+	# Dragging that starts on a button scrolls and presses nothing.
+	Input.emulate_touch_from_mouse = true
+	var theme_count: int = save.economy.themes.size()
+	save.economy.buttons = 5000
+	var from := Vector2(shop._scroll.global_position + Vector2(shop._scroll.size.x - 120.0, 760))
+	for i in 14:
+		var mouse: InputEventMouse = InputEventMouseMotion.new()
+		if i == 0 or i == 13:
+			mouse = InputEventMouseButton.new()
+			(mouse as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+			(mouse as InputEventMouseButton).pressed = i == 0
+		else:
+			(mouse as InputEventMouseMotion).relative = Vector2(0, -25)
+		mouse.position = from - Vector2(0, 25.0 * mini(i, 12))
+		root.push_input(mouse)
+		await process_frame
+	Input.emulate_touch_from_mouse = false
+	check(save.economy.themes.size() == theme_count, "scrolling buys nothing")
+	save.economy.buttons = 0
+	# A headless run has no touch screen, so Godot does not scroll there.
+	if DisplayServer.is_touchscreen_available():
+		check(shop._scroll.scroll_vertical > 100, "the list scrolls")
+	store.buy()
+	check(save.ads_removed and root.get_node("Ads").ads_removed, "a test build can pretend to buy")
+	store.undo_test_purchase()
+	check(not save.ads_removed and not root.get_node("Ads").ads_removed, "and take it back")
+
+	# The Android back button.
+	for scene: String in ["shop", "achievements", "daily", "journey", "game"]:
+		await _open(scene)
+		root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await create_timer(0.1).timeout
+		check(current_scene != null and current_scene.scene_file_path.ends_with("menu.tscn"), "back leads from %s to the menu" % scene)
+
+	# Rewards after a run, and doubling them.
+	save.classic_run = {}
+	Session.mode = Session.CLASSIC
+	var game := await _open("game")
+	game.state.scoring.score = 1250
+	game.state.is_over = true
+	game._show_game_over()
+	check(save.economy.buttons == 12, "a game over pays")
+	await game._double_reward()
+	check(save.economy.buttons == 24, "an ad doubles it")
+	game.state.scoring.score = 1500
+	game._show_game_over()
+	check(save.economy.buttons == 27, "after a second chance only the rest is paid")
+	game._new_run()
+	check(save.economy.buttons == 27, "and nothing twice")
+	var journey: Journey = save.journey
+	save.journey = Journey.from_dict({"stars": "1".repeat(49)})
+	Session.mode = Session.JOURNEY
+	Session.level = 50
+	game = await _open("game")
+	var before: int = save.helpers.count("rotate")
+	game.state.is_over = true
+	game.state.is_won = true
+	game._finish_level()
+	check(save.helpers.count("rotate") == before + 1 and save.economy.buttons >= 27 + 100, "the last level of a world opens a chest")
+	await create_timer(0.8).timeout
+	check(game._end_panel.visible and game._end_panel._double.visible, "the win panel offers to double the Buttons")
+	save.journey = journey
+	save.journey_run = {}
+	save.use_theme("kraft")
+
+
+func _test_guide() -> void:
+	var save: Node = root.get_node("Save")
+	var best: int = save.best_classic
+	var journey: Journey = save.journey
+	var daily: Daily = save.daily
+	var lines: int = save.stat("lines")
+	save.best_classic = 0
+	save.journey = Journey.new()
+	save.daily = Daily.new()
+	save.daily_run = {}
+	save.classic_run = {}
+	save.journey_run = {}
+	save.seen.clear()
+	Session.mode = Session.CLASSIC
+	var game := await _open("game")
+	check(game._guide != null and not game._bar.visible and save.classic_run.is_empty(), "a new player gets the guide")
+	for i in Guide.STEPS.size():
+		var piece: Piece = game.state.tray[Guide.SLOT]
+		_touch(0, game._slot_rect(Guide.SLOT).get_center(), true)
+		await create_timer(0.12).timeout
+		var wrong := _finger_for(game, piece, Vector2i(0, 0))
+		_drag(0, wrong)
+		_touch(0, wrong, false)
+		check(game._guide.step == i and game.state.tray[Guide.SLOT] == piece, "a wrong place sends the piece back")
+		await create_timer(0.25).timeout
+		_touch(0, game._slot_rect(Guide.SLOT).get_center(), true)
+		await create_timer(0.12).timeout
+		var right := _finger_for(game, piece, Guide.STEPS[i]["at"])
+		_drag(0, right)
+		_touch(0, right, false)
+		check(game._guide.step == i + 1 and game.state.board.is_empty(), "guide move %d clears the board" % (i + 1))
+		await create_timer(1.35).timeout
+	check(game._guide == null and save.seen.has("guide") and game._bar.visible, "then the real run starts")
+	check(game.state.scoring.score == 0 and not save.classic_run.is_empty(), "with no points from the guide")
+	check(save.stat("lines") == lines, "guide lines are not counted")
+	save.best_classic = best
+	save.journey = journey
+	save.daily = daily
+	save.classic_run = {}
+	save.seen.assign(ALL_TOPICS)
+
+
+func _test_store() -> void:
+	var save: Node = root.get_node("Save")
+	var ads: Node = root.get_node("Ads")
+	var store: Node = load("res://scripts/services/store_service.gd").new()
+	var google: Node = load("res://tests/fake_billing.gd").new()
+	root.add_child(store)
+	google.online = false
+	store.use_client(google)
+	check(store.price.is_empty(), "no price while offline")
+	google.online = true
+	store.restore()
+	check(store.price == "$2.99" and not save.ads_removed, "the price comes from Google Play")
+	google.answer = 1
+	store.buy()
+	check(not save.ads_removed, "a canceled payment buys nothing")
+	google.answer = 0
+	google.next_state = 2
+	store.buy()
+	check(not save.ads_removed and google.acknowledged.is_empty(), "a pending payment is not owned yet")
+	google.purchases[0]["purchase_state"] = 1
+	store._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(save.ads_removed and ads.ads_removed and google.acknowledged == ["t1"], "it counts once it is paid, and is acknowledged")
+	save.ads_removed = false
+	ads.ads_removed = false
+	store.restore()
+	check(save.ads_removed and google.acknowledged.size() == 1, "a new install gets the purchase back")
+	google.purchases = []
+	store.restore()
+	check(not save.ads_removed and not ads.ads_removed, "a refund brings the ads back")
+	google.answer = 7
+	google.purchases = [{"product_ids": ["remove_ads"], "purchase_state": 1, "is_acknowledged": true, "purchase_token": "t1"}]
+	store.buy()
+	check(save.ads_removed, "buying again when it is owned restores it")
+	google.purchases = []
+	store.restore()
+	store.queue_free()
+
+
+func _test_real_ads() -> void:
+	var ads: Node = root.get_node("Ads")
+	var fake: RefCounted = load("res://tests/fake_admob.gd").new()
+	fake.install()
+	fake.consent.offline = true
+	ads.use_backend(load("res://scripts/services/admob_backend.gd").new())
+	await create_timer(0.1).timeout
+	check(fake.rewarded.loads == 0 and fake.ads.configured.is_empty(), "no ad before the consent is known")
+	fake.consent.offline = false
+	ads.backend.hurry("rewarded")
+	await create_timer(0.1).timeout
+	check(fake.messages.forms_shown == 1 and fake.rewarded.loads == 1 and fake.interstitial.loads == 1, "after the consent form ads are loaded")
+	check(ads.needs_privacy_button(), "the consent can be changed later")
+	check(fake.ads.configured["max_ad_content_rating"] == "PG", "the content rating is set")
+	ads.show_banner()
+	await process_frame
+	check(fake.banner.visible and not ads._layer.visible and fake.banner.unit == ads.ad_ids()["banner"], "the real banner replaces the fake one")
+	ads.hide_banner()
+	check(not fake.banner.visible, "and hides in the menu")
+
+	check(await ads.show_rewarded(), "a watched ad gives the reward")
+	check(not ads.is_open() and fake.rewarded.loads == 2 and fake.rewarded.destroyed == 1, "then the next one is loaded")
+	fake.rewarded.play = "close early"
+	check(not await ads.show_rewarded(), "closing early gives nothing")
+	fake.rewarded.play = "fail"
+	check(not await ads.show_rewarded() and not ads.is_open(), "a broken ad gives nothing and the game goes on")
+	ads._last_rewarded_ms = -1000000
+	var count: int = ads.interstitials_shown
+	await ads.show_interstitial("loss")
+	check(ads.interstitials_shown == count + 1 and not ads.is_open(), "a full-screen ad after a loss")
+	fake.interstitial.offline = true
+	await create_timer(0.05).timeout
+	await ads.show_interstitial("loss")
+	await create_timer(0.05).timeout
+	await ads.show_interstitial("win")
+	check(not ads.is_open() and ads.interstitials_shown == count + 2, "without a loaded ad the game does not wait")
+	check(ads.backend._retry["interstitial"] == 40.0, "and it is tried again later")
+	ads.backend.queue_free()
+	ads.backend = null
+	fake.remove()
+
+
 func _random_move(run: GameState, picker: RandomNumberGenerator) -> Array:
 	var moves: Array = []
 	for slot in GameState.TRAY_SIZE:
@@ -482,7 +755,7 @@ func _test_saving() -> void:
 		check(GameState.from_dict(data) == null, "damaged run is refused: %s" % broken)
 
 	var save: Node = root.get_node("Save")
-	var path := "user://test_save.json"
+	var path := TEST_SAVE
 	DirAccess.remove_absolute(path)
 	save.open(path)
 	check(save.best_classic == 0 and save.sound_on and save.classic_run.is_empty(), "a new player gets the defaults")
@@ -516,7 +789,7 @@ func _test_resume() -> void:
 	var before := JSON.stringify(game.state.to_dict())
 	check(game.state.scoring.score == piece.cells.size(), "a move was made")
 	game.free()
-	save.open("user://test_save.json")
+	save.open(TEST_SAVE)
 	game = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -948,7 +1221,7 @@ func _test_effects_and_menu() -> void:
 
 	var save: Node = root.get_node("Save")
 	save.set_patterns(true)
-	save.open("user://test_save.json")
+	save.open(TEST_SAVE)
 	check(save.patterns_on and Paper.show_patterns, "color marks setting is kept")
 	save.set_patterns(false)
 

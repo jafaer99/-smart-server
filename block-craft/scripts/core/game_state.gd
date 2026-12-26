@@ -23,6 +23,8 @@ var stars_collected: int = 0
 var best_chain: int = 0
 ## The "+3 small pieces" help can be used once per attempt.
 var was_helped: bool = false
+## Buttons this Classic run already paid, so a second game over pays the rest.
+var buttons_paid: int = 0
 
 
 func _init(run_seed: int, daily_day: int = 0, journey_level: Level = null) -> void:
@@ -210,7 +212,7 @@ func to_dict() -> Dictionary:
 		"lines_cleared": lines_cleared,
 		"stars_collected": stars_collected,
 		"best_chain": best_chain,
-		"was_helped": was_helped,
+		"was_helped": was_helped, "buttons_paid": buttons_paid,
 	}
 
 
@@ -252,6 +254,7 @@ static func from_dict(data: Dictionary) -> GameState:
 	run.stars_collected = _whole(data, "stars_collected")
 	run.best_chain = _whole(data, "best_chain")
 	run.was_helped = data.get("was_helped") == true
+	run.buttons_paid = int(data.get("buttons_paid", 0))
 	run.refresh_game_over()
 	return null if run.is_over else run
 

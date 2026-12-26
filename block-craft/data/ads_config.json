@@ -4,5 +4,13 @@
 	"banner_height_dp": 50,
 	"interstitial_after_loss": true,
 	"interstitial_after_win": true,
-	"interstitial_seconds_after_rewarded": 30
+	"interstitial_seconds_after_rewarded": 30,
+	"interstitial_min_seconds_apart": 0,
+	"interstitial_free_runs": 0,
+	"max_content_rating": "PG",
+	"test_ids": {
+		"banner": "ca-app-pub-3940256099942544/6300978111",
+		"interstitial": "ca-app-pub-3940256099942544/1033173712",
+		"rewarded": "ca-app-pub-3940256099942544/5224354917"
+	}
 }

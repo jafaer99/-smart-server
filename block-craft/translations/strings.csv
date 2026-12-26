@@ -106,3 +106,62 @@ HINT_helpers,"Use the buttons below the pieces when you are stuck. The + button 
 HINT_limit,Reach the goal before your pieces run out.,حقق الهدف قبل أن تنتهي قطعك.
 HINT_chain,Clear lines in moves close together to grow the chain.,امسح خطوطًا في حركات متقاربة لتكبر السلسلة.
 TEST_INTERSTITIAL,Test ad...,إعلان تجريبي...
+AD,ad,إعلان
+AD_LOADING,Loading ad...,يتم تحميل الإعلان...
+NO_AD_NOW,No ad right now. Try again in a moment.,لا يوجد إعلان الآن. حاول بعد قليل.
+SHOP,Shop,المتجر
+BUY,Buy,شراء
+USE,Use,استخدم
+IN_USE,In use,مستخدم
+THEMES,Themes,الأشكال
+THEME_kraft,Kraft paper,ورق كرافت
+THEME_night,Origami Night,ليل الأوريغامي
+THEME_news,Newsprint,ورق الجرائد
+THEME_pastel,Pastel,ألوان الباستيل
+THEME_neon,Neon Paper,ورق النيون
+THEME_stamp,Stamp Album,ألبوم الطوابع
+ABOUT_THEME_stamp,Stamp every day of a month in the Daily Challenge,اختم كل أيام الشهر في التحدي اليومي
+STAMP_THEME_WON,A full month! You won the Stamp Album theme.,شهر كامل! ربحت شكل ألبوم الطوابع.
+FREE_BUTTONS,Free Buttons,أزرار مجانية
+NOT_ENOUGH,Not enough Buttons,لا تملك أزرارًا كافية
+SHIELD,Streak shield,درع الأيام
+ABOUT_SHIELD,Saves your day streak when you miss a day,يحفظ أيامك المتتالية إذا فاتك يوم
+REMOVE_ADS,Remove ads,إزالة الإعلانات
+ABOUT_REMOVE_ADS,"Once, forever. Reward ads stay, if you want them.",مرة واحدة وللأبد. تبقى إعلانات المكافآت لمن يريدها.
+ADS_REMOVED,Ads are removed,تمت إزالة الإعلانات
+THANK_YOU,Thank you!,شكرًا لك!
+RESTORE,Restore purchase,استعادة الشراء
+RESTORED,Your purchase is back.,تمت استعادة الشراء.
+NOTHING_TO_RESTORE,No earlier purchase found.,لا يوجد شراء سابق.
+STORE_CLOSED,Google Play is not available right now.,متجر Google Play غير متاح الآن.
+PURCHASE_PENDING,The payment is still on its way.,الدفع قيد الانتظار.
+TEST_PURCHASE,Test purchase: no real money,شراء تجريبي بدون مال حقيقي
+TEST_UNDO,Undo,تراجع
+TEST_UNDO_ABOUT,Test: bring the ads back,تجربة: إرجاع الإعلانات
+ACHIEVEMENTS,Achievements,الإنجازات
+ACH_TAKEN,Done,تم
+ACH_lines,Clear %d lines,امسح %d من الخطوط
+ACH_chain,Reach chain x%d,أوصل السلسلة إلى x%d
+ACH_best,Score %d in Classic,اجمع %d نقطة في كلاسيك
+ACH_empty,Empty the whole board: %d,إفراغ اللوحة بالكامل: %d
+ACH_levels,Journey levels finished: %d,مراحل مكتملة في الرحلة: %d
+ACH_stars,Journey stars: %d,نجوم في الرحلة: %d
+ACH_stamps,Daily stamps: %d,أختام يومية: %d
+ACH_helpers,Helpers used: %d,وسائل مساعدة مستخدمة: %d
+ACH_themes,Themes owned: %d,أشكال تملكها: %d
+DAILY_GIFT,Daily gift,الهدية اليومية
+DAY,Day %d,اليوم %d
+TAKE_GIFT,Take today's gift,خذ هدية اليوم
+DOUBLE_GIFT,Double it (ad),ضاعفها (إعلان)
+GIFT_TOMORROW,The next gift comes tomorrow.,الهدية القادمة غدًا.
+DOUBLE_REWARD,Double the Buttons (ad),ضاعف الأزرار (إعلان)
+WORLD_CHEST,World chest: +1 %s,صندوق العالم: ‎+1 %s
+REMINDER,Daily reminder,تذكير يومي
+REMINDER_TITLE,Block Craft,Block Craft
+REMINDER_TEXT,Today's challenge is waiting for your stamp.,تحدي اليوم ينتظر ختمك.
+REMINDER_DENIED,Notifications are off in the phone settings.,الإشعارات مغلقة من إعدادات الهاتف.
+PRIVACY_OPTIONS,Ad privacy options,خيارات خصوصية الإعلانات
+GUIDE_0,Drag the piece to the marked place,اسحب القطعة إلى المكان المحدد
+GUIDE_1,Full columns disappear too,العمود الممتلئ يختفي أيضًا
+GUIDE_2,Two lines together give more points,خطان معًا يعطيان نقاطًا أكثر
+WELL_DONE,Well done!,أحسنت!

@@ -2,6 +2,8 @@ extends Node
 ## Everything the game remembers (autoload "Save"): settings, best score and the
 ## current run. One small JSON file on the phone.
 
+signal buttons_changed
+
 const DEFAULT_PATH := "user://save.json"
 const VERSION := 1
 
@@ -15,6 +17,11 @@ var journey := Journey.new()
 ## The unfinished Journey level, or empty.
 var journey_run: Dictionary = {}
 var helpers := Helpers.new()
+var economy := Economy.new()
+## "Remove Ads" was bought. The store checks it again at every start.
+var ads_removed: bool = false
+## One notification a day, only if the player turned it on.
+var reminder_on: bool = false
 ## Tutorial cards already shown.
 var seen: Array[String] = []
 var music_on: bool = true
@@ -46,6 +53,10 @@ func open(path: String) -> void:
 	journey = Journey.from_dict(data["journey"] if data.get("journey") is Dictionary else {})
 	journey_run = data["journey_run"] if data.get("journey_run") is Dictionary else {}
 	helpers = Helpers.from_dict(data["helpers"] if data.get("helpers") is Dictionary else {})
+	economy = Economy.from_dict(data["economy"] if data.get("economy") is Dictionary else {})
+	ads_removed = _flag(data, "ads_removed", false)
+	reminder_on = _flag(data, "reminder_on", false)
+	Paper.theme = Paper.load_theme(economy.theme if economy.theme in Paper.THEMES else Economy.FREE_THEME)
 	seen.clear()
 	if data.get("seen") is Array:
 		for topic: Variant in data["seen"]:
@@ -74,6 +85,9 @@ func write() -> void:
 		"journey": journey.to_dict(),
 		"journey_run": journey_run,
 		"helpers": helpers.to_dict(),
+		"economy": economy.to_dict(),
+		"ads_removed": ads_removed,
+		"reminder_on": reminder_on,
 		"seen": seen,
 		"music_on": music_on,
 		"sound_on": sound_on,
@@ -84,6 +98,60 @@ func write() -> void:
 	file.close()
 	if stored:
 		DirAccess.rename_absolute(_path + ".tmp", _path)
+
+
+func earn(amount: int) -> void:
+	economy.earn(amount)
+	write()
+	buttons_changed.emit()
+
+
+## Returns false if there are not enough Buttons.
+func spend(amount: int) -> bool:
+	if not economy.spend(amount):
+		return false
+	write()
+	buttons_changed.emit()
+	return true
+
+
+## The value behind an achievement.
+func stat(name: String) -> int:
+	match name:
+		"best":
+			return best_classic
+		"levels":
+			return journey.highest - 1
+		"stars":
+			return journey.total_stars()
+		"stamps":
+			return daily.stamps.size()
+		"themes":
+			return economy.themes.size()
+	return int(economy.stats.get(name, 0))
+
+
+func has_reward_to_claim() -> bool:
+	for achievement: Dictionary in Economy.achievements():
+		if stat(achievement["stat"]) >= int(achievement["target"]) and not economy.claimed.has(Economy.id_of(achievement)):
+			return true
+	return false
+
+
+## The special theme belongs to everyone with a full month of stamps.
+func owns_theme(id: String) -> bool:
+	return economy.themes.has(id)
+
+
+func use_theme(id: String) -> void:
+	economy.theme = id
+	Paper.theme = Paper.load_theme(id)
+	write()
+
+
+func is_new_player() -> bool:
+	return best_classic == 0 and journey.highest == 1 and daily.stamps.is_empty() \
+		and classic_run.is_empty() and journey_run.is_empty() and daily_run.is_empty()
 
 
 func set_patterns(value: bool) -> void:

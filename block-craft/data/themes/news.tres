@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="PaperTheme" load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/paper_theme.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/grain.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/square_news.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/shadow.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/art/plane.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/art/patterns.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/art/star.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/art/pin.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/art/tape_1.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/art/tape_2.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/art/box_1.png" id="11"]
+[ext_resource type="Texture2D" path="res://assets/art/box_2.png" id="12"]
+[ext_resource type="Texture2D" path="res://assets/art/box_3.png" id="13"]
+[ext_resource type="Texture2D" path="res://assets/art/weight.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/art/lock.png" id="15"]
+[ext_resource type="Texture2D" path="res://assets/art/key.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_hint.png" id="17"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_rotate.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_swap.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_scissors.png" id="20"]
+
+[resource]
+script = ExtResource("1")
+id = "news"
+price = 600
+world_tint = 0.3
+background = Color(0.8941, 0.8824, 0.8471, 1)
+board = Color(0.8039, 0.7882, 0.7412, 1)
+grid = Color(0, 0, 0, 0.13)
+text = Color(0.1647, 0.1647, 0.1647, 1)
+card = Color(1, 0.9725, 0.9255, 1)
+card_text = Color(0.1804, 0.1647, 0.149, 1)
+pieces = PackedColorArray(0.749, 0.2627, 0.2039, 1, 0.8314, 0.6275, 0.2353, 1, 0.2314, 0.498, 0.4706, 1, 0.2118, 0.3922, 0.5608, 1, 0.4431, 0.3137, 0.5412, 1, 0.4314, 0.5608, 0.2353, 1)
+grain = ExtResource("2")
+square = ExtResource("3")
+shadow = ExtResource("4")
+plane = ExtResource("5")
+patterns = ExtResource("6")
+star = ExtResource("7")
+pin = ExtResource("8")
+tape = Array[Texture2D]([ExtResource("9"), ExtResource("10")])
+boxes = Array[Texture2D]([ExtResource("11"), ExtResource("12"), ExtResource("13")])
+weight = ExtResource("14")
+lock = ExtResource("15")
+key = ExtResource("16")
+helper_icons = Array[Texture2D]([ExtResource("17"), ExtResource("18"), ExtResource("19"), ExtResource("20")])

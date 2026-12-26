@@ -1,14 +1,22 @@
 extends Control
-## Main menu: the three modes, the best score and the settings.
+## Main menu: the three modes, the best score, the daily gift, the shop, the
+## achievements and the settings.
 
 const GAME_SCENE := "res://scenes/game.tscn"
 const DAILY_SCENE := "res://scenes/daily.tscn"
 const JOURNEY_SCENE := "res://scenes/journey.tscn"
+const SHOP_SCENE := "res://scenes/shop.tscn"
+const ACHIEVEMENTS_SCENE := "res://scenes/achievements.tscn"
+const SMALL_BUTTON := Vector2(150, 132)
 
 var _settings: SettingsPanel
 var _gear: GearButton
 var _best: Label
 var _column: VBoxContainer
+var _chip: CoinChip
+var _gift_panel: GiftPanel
+var _gift: Button
+var _trophies: Button
 
 
 func _ready() -> void:
@@ -22,7 +30,7 @@ func _ready() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 26)
+	_column.add_theme_constant_override("separation", 22)
 	center.add_child(_column)
 
 	_column.add_child(LogoView.new())
@@ -42,6 +50,19 @@ func _ready() -> void:
 	_add_mode("JOURNEY", 3).pressed.connect(func() -> void: get_tree().change_scene_to_file(JOURNEY_SCENE))
 	_add_mode("DAILY", 4).pressed.connect(func() -> void: get_tree().change_scene_to_file(DAILY_SCENE))
 
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	_column.add_child(row)
+	_gift = _add_small(row, "gift", 0, func() -> void: _gift_panel.open())
+	_add_small(row, "shop", 1, func() -> void: get_tree().change_scene_to_file(SHOP_SCENE))
+	_trophies = _add_small(row, "trophy", 5, func() -> void: get_tree().change_scene_to_file(ACHIEVEMENTS_SCENE))
+	_chip = CoinChip.new()
+	add_child(_chip)
+	_gift_panel = GiftPanel.new()
+	_gift_panel.closed.connect(_refresh_dots)
+	add_child(_gift_panel)
+
 	_gear = GearButton.new()
 	_gear.pressed.connect(func() -> void: _settings.open())
 	add_child(_gear)
@@ -49,6 +70,10 @@ func _ready() -> void:
 	add_child(_settings)
 	resized.connect(_layout)
 	_layout()
+	Save.buttons_changed.connect(_refresh_dots)
+	# Not in the very first minute: a new player should play first.
+	if Save.economy.gift_ready(Daily.today()) and not Save.is_new_player():
+		_gift_panel.open()
 
 
 func _notification(what: int) -> void:
@@ -57,6 +82,10 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _settings.visible:
 			_settings.hide()
+		elif Ads.is_open():
+			return
+		elif _gift_panel.visible:
+			_gift_panel.close()
 		else:
 			get_tree().quit()
 
@@ -67,6 +96,35 @@ func _layout() -> void:
 	var safe := UiKit.safe_rect(self)
 	_gear.size = Vector2(110, 110)
 	_gear.position = safe.position + Vector2(28.0 if Save.is_rtl() else safe.size.x - 138.0, 14.0)
+	_chip.size = CoinChip.SIZE
+	_chip.position = safe.position + Vector2(safe.size.x - 28.0 - _chip.size.x if Save.is_rtl() else 28.0, 34.0)
+
+
+## A square button with a picture. A red dot says that something waits there.
+func _add_small(row: HBoxContainer, icon: String, color: int, action: Callable) -> Button:
+	var result := UiKit.button("", Paper.theme.pieces[color], 20)
+	result.custom_minimum_size = SMALL_BUTTON
+	result.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var texture := UiKit.icon(icon)
+	result.draw.connect(func() -> void:
+		result.draw_texture_rect(texture, Rect2(result.size / 2.0 - Vector2(40, 44), Vector2(80, 80)), false)
+		if _has_news(result):
+			result.draw_circle(Vector2(result.size.x - 12.0, 12.0), 18.0, Color.WHITE, true, -1.0, true)
+			result.draw_circle(Vector2(result.size.x - 12.0, 12.0), 13.0, Color("#E03A2F"), true, -1.0, true))
+	result.pressed.connect(action)
+	row.add_child(result)
+	return result
+
+
+func _has_news(button: Button) -> bool:
+	if button == _gift:
+		return Save.economy.gift_ready(Daily.today())
+	return button == _trophies and Save.has_reward_to_claim()
+
+
+func _refresh_dots() -> void:
+	_gift.queue_redraw()
+	_trophies.queue_redraw()
 
 
 func _add_mode(text: String, color_index: int) -> Button:

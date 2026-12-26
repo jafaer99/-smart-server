@@ -29,6 +29,8 @@ func _ready() -> void:
 	_music.volume_db = MUSIC_DB
 	add_child(_music)
 	refresh_music()
+	# Ads load after this node.
+	(func() -> void: Ads.full_screen_changed.connect(func(open: bool) -> void: _music.stream_paused = open)).call_deferred()
 
 
 ## Starts or stops the music to match the setting.

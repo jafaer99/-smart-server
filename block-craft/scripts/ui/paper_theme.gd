@@ -4,6 +4,10 @@ extends Resource
 ## data/themes. Real art can replace the textures without touching any code.
 
 @export var id: String = ""
+## In Buttons. 0 = free, -1 = not for sale (a full month of daily stamps).
+@export var price: int = 0
+## How much the paper color of a Journey world replaces the theme's own.
+@export_range(0.0, 1.0) var world_tint: float = 1.0
 @export var background: Color
 @export var board: Color
 @export var grid: Color

@@ -25,7 +25,7 @@ static func button(text: String, color: Color, font_size: int = 40) -> Button:
 
 ## Gives a button a background color, with white or dark text to match.
 static func paint(target: Button, color: Color) -> void:
-	var ink := Paper.theme.text if color.get_luminance() > 0.6 else Color.WHITE
+	var ink := Paper.theme.card_text if color.get_luminance() > 0.6 else Color.WHITE
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var style := box(color.darkened(0.12) if state == "pressed" else color, 14, 16)
 		# A lower lip and a soft shadow make it look like thick cut paper.
@@ -52,10 +52,41 @@ static func box(color: Color, radius: int, padding: int) -> StyleBoxFlat:
 	return style
 
 
+## A Button coin and a number, like "+25". Always reads left to right.
+static func coins(text: String, font_size: int, color: Color = Paper.theme.card_text) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	var number := label(text, font_size, color)
+	number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	number.text_direction = Control.TEXT_DIRECTION_LTR
+	row.add_child(picture("coin", font_size * 1.15))
+	row.add_child(number)
+	return row
+
+
+## One of the icons in assets/art.
+static func picture(name: String, side: float) -> TextureRect:
+	var result := TextureRect.new()
+	result.texture = icon(name)
+	result.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	result.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	result.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	result.custom_minimum_size = Vector2.ONE * side
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return result
+
+
+static func icon(name: String) -> Texture2D:
+	return load("res://assets/art/icon_%s.png" % name)
+
+
 ## A dark full-screen layer with a centered column. Returns [layer, column].
 static func overlay(card: bool) -> Array:
 	var shade := ColorRect.new()
-	shade.color = Color(Paper.theme.text, 0.65)
+	shade.color = Color(Paper.theme.card_text, 0.65)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.z_index = 2
 	var center := CenterContainer.new()

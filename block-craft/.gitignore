@@ -3,8 +3,8 @@
 .import/
 
 # Build output
-build/
-android/
+/build/
+/android/
 *.apk
 *.aab
 *.idsig

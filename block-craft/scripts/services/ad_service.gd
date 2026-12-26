@@ -2,19 +2,26 @@ extends Node
 ## All ads go through this service (autoload "Ads"). The rest of the game never
 ## talks to an ad plugin directly.
 ##
-## For now the ads are FAKE: a small box in the size and place of the real
-## banner, and a short waiting screen for full-screen ads. Milestone 12 replaces
-## them with AdMob, using test IDs.
+## On Android with the AdMob plugin the ads are real (admob_backend.gd). Anywhere
+## else they are FAKE: a box in the place of the banner and a short waiting
+## screen. Test builds always use Google's test ads. The real ad unit IDs live
+## in secrets/ads_ids.json, which is never in git.
 
 ## Sent when the space needed by the banner changes, so screens can lay out again.
 signal banner_space_changed
+## A full-screen ad opened or closed.
+signal full_screen_changed(open: bool)
 
 const CONFIG_PATH := "res://data/ads_config.json"
+const REAL_IDS_PATH := "res://secrets/ads_ids.json"
+const BACKEND_PATH := "res://scripts/services/admob_backend.gd"
+## How long the player waits for a rewarded ad that is not loaded yet.
+const LOAD_WAIT := 7.0
 const ANDROID_BASE_DPI := 160.0
 ## Game units per dp when the real screen density is unknown (desktop, tests).
 const DEFAULT_UNITS_PER_DP := 2.0
 
-## Set by the "Remove Ads" purchase (Milestone 13).
+## Set by the "Remove Ads" purchase.
 var ads_removed: bool = false:
 	set(value):
 		ads_removed = value
@@ -23,6 +30,8 @@ var ads_removed: bool = false:
 ## How long the fake full-screen ads stay.
 var fake_seconds: float = 2.0
 var interstitials_shown: int = 0
+## The AdMob backend, or null for fake ads.
+var backend: Node = null
 
 var _config: Dictionary = {}
 var _wanted: bool = false
@@ -30,6 +39,7 @@ var _layer: CanvasLayer
 var _box: Label
 var _full_screen_open: bool = false
 var _last_rewarded_ms: int = -1000000
+var _last_interstitial_ms: int = -1000000
 
 
 func _ready() -> void:
@@ -49,6 +59,34 @@ func _ready() -> void:
 	style.bg_color = Color("#5B544C")
 	_box.add_theme_stylebox_override("normal", style)
 	_layer.add_child(_box)
+	ads_removed = Save.ads_removed
+	if Engine.has_singleton("PoingGodotAdMob"):
+		use_backend(load(BACKEND_PATH).new())
+
+
+func use_backend(new_backend: Node) -> void:
+	backend = new_backend
+	add_child(backend)
+	backend.start(ad_ids(), str(_config.get("max_content_rating", "")))
+	_refresh()
+
+
+## Google's test IDs, except in a release build that has the real ones.
+func ad_ids() -> Dictionary:
+	if not OS.is_debug_build() and FileAccess.file_exists(REAL_IDS_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(REAL_IDS_PATH))
+		if parsed is Dictionary:
+			return parsed
+	return _config.get("test_ids", {})
+
+
+func needs_privacy_button() -> bool:
+	return backend != null and backend.needs_privacy_button()
+
+
+func show_privacy_options() -> void:
+	if backend != null:
+		backend.show_privacy_options()
 
 
 func show_banner() -> void:
@@ -90,7 +128,11 @@ func is_open() -> bool:
 func show_rewarded() -> bool:
 	if _full_screen_open:
 		return false
-	await _show_fake("TEST_REWARDED")
+	var result := await _show("rewarded", "TEST_REWARDED")
+	if result == "failed":
+		Toast.show_text("NO_AD_NOW")
+	if result != "earned":
+		return false
 	_last_rewarded_ms = Time.get_ticks_msec()
 	return true
 
@@ -100,15 +142,58 @@ func show_rewarded() -> bool:
 func show_interstitial(moment: String) -> void:
 	if _full_screen_open or ads_removed or not bool(_config.get("interstitial_after_" + moment, false)):
 		return
-	var pause := float(_config.get("interstitial_seconds_after_rewarded", 30)) * 1000.0
-	if Time.get_ticks_msec() - _last_rewarded_ms < pause:
+	Save.economy.count_up("breaks")
+	if Save.economy.stats["breaks"] <= int(_config.get("interstitial_free_runs", 0)):
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_rewarded_ms < _config_ms("interstitial_seconds_after_rewarded", 30) \
+			or now - _last_interstitial_ms < _config_ms("interstitial_min_seconds_apart", 0):
+		return
+	if backend != null and not backend.has_ad("interstitial"):
+		backend.hurry("interstitial")
 		return
 	interstitials_shown += 1
-	await _show_fake("TEST_INTERSTITIAL")
+	await _show("interstitial", "TEST_INTERSTITIAL")
+	_last_interstitial_ms = Time.get_ticks_msec()
 
 
-func _show_fake(message: String) -> void:
-	_full_screen_open = true
+func _config_ms(key: String, fallback: int) -> float:
+	return float(_config.get(key, fallback)) * 1000.0
+
+
+## Returns "earned", "closed" or "failed".
+func _show(kind: String, fake_text: String) -> String:
+	_set_open(true)
+	var result := "earned"
+	if backend == null:
+		var layer := _cover(fake_text)
+		await get_tree().create_timer(fake_seconds).timeout
+		layer.queue_free()
+	else:
+		# The cover also stops touches while the real ad opens and closes.
+		var layer := _cover("AD_LOADING")
+		if not backend.has_ad(kind):
+			backend.hurry(kind)
+			var deadline := Time.get_ticks_msec() + LOAD_WAIT * 1000.0
+			while not backend.has_ad(kind) and Time.get_ticks_msec() < deadline:
+				await get_tree().create_timer(0.1).timeout
+		if backend.has_ad(kind):
+			backend.show_ad.call_deferred(kind)
+			result = await backend.finished
+		else:
+			result = "failed"
+		layer.queue_free()
+	_set_open(false)
+	return result
+
+
+func _set_open(open: bool) -> void:
+	_full_screen_open = open
+	full_screen_changed.emit(open)
+
+
+## A dark screen with a text.
+func _cover(message: String) -> CanvasLayer:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	var shade := ColorRect.new()
@@ -123,14 +208,14 @@ func _show_fake(message: String) -> void:
 	text.add_theme_font_size_override("font_size", 48)
 	layer.add_child(text)
 	add_child(layer)
-	await get_tree().create_timer(fake_seconds).timeout
-	layer.queue_free()
-	_full_screen_open = false
+	return layer
 
 
 func _refresh() -> void:
 	if _layer != null:
-		_layer.visible = is_banner_visible()
+		_layer.visible = is_banner_visible() and backend == null
+		if backend != null:
+			backend.set_banner(is_banner_visible())
 		banner_space_changed.emit()
 
 

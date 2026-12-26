@@ -36,6 +36,11 @@ func add_from_ad(name: String) -> void:
 	_stock[name] += int(_config["per_ad"])
 
 
+## Bought or won.
+func add(name: String, amount: int = 1) -> void:
+	_stock[name] += amount
+
+
 func to_dict() -> Dictionary:
 	return _stock.duplicate()
 

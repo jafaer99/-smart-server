@@ -53,7 +53,7 @@ func _notification(what: int) -> void:
 		if _card.visible:
 			_card.hide()
 		else:
-			_go_back()
+			_go_back.call_deferred()
 
 
 func _layout() -> void:

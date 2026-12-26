@@ -10,6 +10,8 @@ const TRAY_MIN_HEIGHT := 300.0
 const TRAY_CENTER := 150.0
 ## Empty space above the banner, so a drag never starts on the ad by mistake.
 const BANNER_GAP := 36.0
+## Below the helper buttons when there is no banner.
+const BOTTOM_GAP := 24.0
 ## Room for the helper buttons between the tray and the banner.
 const BAR_SPACE := HelperBar.BUTTON + 6.0
 const TRAY_CELL_RATIO := 0.55
@@ -57,6 +59,14 @@ var _tool: String = ""
 var _tool_finger: int = NONE
 var _has_hint: bool = false
 var _over_score: Label
+var _over_coins: Label
+var _over_double: Button
+## Buttons of the last win or game over, for the "double" ad.
+var _last_reward: int = 0
+## The first steps of a new player, or null.
+var _guide: Guide = null
+var _guide_hand: Panel
+var _guide_tween: Tween
 var _over_best: Label
 var _over_help: Button
 var _best_label: Label
@@ -87,7 +97,7 @@ func _ready() -> void:
 
 	_board_view = BoardView.new()
 	if _is_journey:
-		var colors := Journey.palette(Journey.world_of(Session.level))
+		var colors := Paper.world_colors(Journey.world_of(Session.level))
 		sheet.self_modulate = colors["background"]
 		_board_view.mat_color = colors["board"]
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -135,6 +145,7 @@ func _ready() -> void:
 	_end_panel.retry_pressed.connect(_leave_level.bind(_new_run))
 	_end_panel.help_pressed.connect(_help_after_ad)
 	_end_panel.map_pressed.connect(_leave_level.bind(_go_to_menu))
+	_end_panel.double_pressed.connect(_double_reward)
 	add_child(_end_panel)
 	_bar = HelperBar.new()
 	_bar.visible = not _is_daily
@@ -153,6 +164,18 @@ func _ready() -> void:
 	_settings.look_changed.connect(_redraw_pieces)
 	add_child(_settings)
 
+	if Save.is_new_player() and not Save.seen.has("guide"):
+		_start_guide()
+	else:
+		_begin()
+	resized.connect(_layout)
+	Ads.banner_space_changed.connect(_layout)
+	Ads.show_banner()
+	_layout()
+
+
+## Goes on with the saved run, or starts a new one.
+func _begin() -> void:
 	var saved := GameState.from_dict(_saved_run())
 	if saved != null and _is_daily and saved.day != Daily.today():
 		saved = null
@@ -162,10 +185,6 @@ func _ready() -> void:
 		start_state(saved)
 	else:
 		_new_run()
-	resized.connect(_layout)
-	Ads.banner_space_changed.connect(_layout)
-	Ads.show_banner()
-	_layout()
 	if not _is_daily:
 		_tutorial.show_new(state.level)
 
@@ -188,7 +207,7 @@ func _notification(what: int) -> void:
 		elif _tool != "":
 			_set_tool("")
 		else:
-			_go_to_menu()
+			_go_to_menu.call_deferred()
 
 
 ## The run is already saved after every move.
@@ -236,6 +255,82 @@ func _input(event: InputEvent) -> void:
 
 # --- Helpers ---------------------------------------------------------------
 
+## Three moves on prepared boards, then the real run. Nothing here is saved.
+func _start_guide() -> void:
+	_guide = Guide.new()
+	_guide_hand = Panel.new()
+	_guide_hand.size = Vector2(64, 64)
+	_guide_hand.z_index = 2
+	_guide_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UiKit.box(Color(1, 1, 1, 0.75), 32, 0)
+	style.set_border_width_all(5)
+	style.border_color = Color(Paper.theme.card_text, 0.8)
+	_guide_hand.add_theme_stylebox_override("panel", style)
+	add_child(_guide_hand)
+	_bar.hide()
+	start_state(GameState.new(1))
+	_show_guide_step()
+
+
+func _show_guide_step() -> void:
+	if _guide.is_done():
+		_guide = null
+		_guide_hand.queue_free()
+		Save.seen.append("guide")
+		Save.write()
+		_bar.visible = not _is_daily
+		_begin()
+		_layout()
+		return
+	_guide.prepare(state)
+	start_state(state)
+	_board_view.set_hint(state.tray[Guide.SLOT], _guide.target())
+	_show_pieces_left()
+	_move_guide_hand()
+
+
+## A finger mark that shows the drag again and again.
+func _move_guide_hand() -> void:
+	if _guide_tween != null:
+		_guide_tween.kill()
+	if _guide == null or _guide.is_done() or state.tray[Guide.SLOT] == null:
+		return
+	var half := _guide_hand.size / 2.0
+	var from := _tray_pos(Guide.SLOT) + Vector2(state.tray[Guide.SLOT].size) * _tray_cell() / 2.0
+	# The finger stays below the piece, as in a real drag.
+	var to := _board_view.position + (Vector2(_guide.target()) + Vector2(state.tray[Guide.SLOT].size) * Vector2(0.5, 1.0) + Vector2(0, LIFT_CELLS)) * _board_view.cell_size
+	_guide_hand.show()
+	_guide_tween = create_tween().set_loops()
+	_guide_tween.tween_property(_guide_hand, "position", from - half, 0.0)
+	_guide_tween.tween_property(_guide_hand, "modulate:a", 1.0, 0.2).from(0.0)
+	_guide_tween.tween_property(_guide_hand, "position", to - half, 0.9).set_trans(Tween.TRANS_SINE)
+	_guide_tween.tween_property(_guide_hand, "modulate:a", 0.0, 0.3)
+	_guide_tween.tween_interval(0.4)
+
+
+func _drop_in_guide(origin: Vector2i, landed: Vector2) -> void:
+	if origin != _guide.target():
+		_cancel_drag()
+		return
+	var slot := _held
+	var result := state.play(slot, origin)
+	_release()
+	_kill_tween(slot)
+	# The state deals a new piece, but the guide brings its own.
+	state.tray.assign([null, null, null])
+	_guide.step += 1
+	_clear_hint()
+	_guide_tween.kill()
+	_guide_hand.hide()
+	_show_tray()
+	_board_view.queue_redraw()
+	_play_move_effects(result, landed)
+	_show_pieces_left()
+	_over_tween = create_tween()
+	_over_tween.tween_interval(GAME_OVER_DELAY * 2.0)
+	_over_tween.tween_callback(_show_guide_step)
+
+
 func _refresh_bar() -> void:
 	_bar.refresh(Save.helpers, _tool)
 
@@ -250,7 +345,7 @@ func _open_help() -> void:
 
 
 func _use_helper(name: String) -> void:
-	if state.is_over or _is_covered() or _finger != NONE:
+	if _guide != null or state.is_over or _is_covered() or _finger != NONE:
 		return
 	Feedback.pickup()
 	if _tool == name:
@@ -278,6 +373,7 @@ func _use_helper(name: String) -> void:
 ## Takes one helper from the stock.
 func _spend(name: String) -> void:
 	Save.helpers.use(name)
+	Save.economy.count_up("helpers")
 	Save.write()
 	_refresh_bar()
 
@@ -387,6 +483,10 @@ func _after_journey_move() -> void:
 func _new_run() -> void:
 	if _finger != NONE:
 		_cancel_drag()
+	if _guide != null:
+		return
+	if state != null and not _is_daily and not _is_journey:
+		_pay_classic()
 	if _is_journey:
 		# The same level always deals the same pieces.
 		var level := LevelSource.load_level(Session.level)
@@ -445,10 +545,15 @@ func _update_best() -> bool:
 ## The line above the tray: pieces left in levels with a limit (red near the
 ## end), or what to do with the chosen booster.
 func _show_pieces_left() -> void:
+	if _guide != null:
+		_left_label.visible = true
+		_left_label.text = "WELL_DONE" if state.tray[Guide.SLOT] == null else "GUIDE_%d" % _guide.step
+		_left_label.add_theme_color_override("font_color", Paper.theme.text)
+		return
 	var left := state.pieces_left()
 	_left_label.visible = left >= 0 or _tool != ""
 	_left_label.text = tr("PIECES_LEFT") % left if _tool == "" else tr("CHOOSE_" + _tool)
-	var color := Paper.theme.pieces[0].darkened(0.2) if left <= 5 and _tool == "" else Paper.theme.text
+	var color := Paper.ink(Paper.theme.pieces[0]) if left <= 5 and _tool == "" else Paper.theme.text
 	_left_label.add_theme_color_override("font_color", color)
 
 
@@ -579,14 +684,50 @@ func _play_next_level() -> void:
 
 func _finish_level() -> void:
 	var earned := state.level.stars_for(state.pieces_used)
+	var id := state.level.id
+	var before: int = Save.journey.stars_of(id)
+	_last_reward = Economy.win_reward(id, before, earned)
+	var chest := ""
+	if before == 0 and id % Journey.WORLD_SIZE == 0:
+		var world := Journey.world_of(id)
+		chest = Economy.chest_booster(world)
+		Save.helpers.add(chest)
+		_last_reward += int(Economy.config()["world_chest"])
+		_refresh_bar()
+	Save.earn(_last_reward)
 	Save.journey.record_win(state.level.id, earned)
 	Endless.prepare(Save.journey.highest)
 	_over_tween = create_tween()
 	_over_tween.tween_interval(GAME_OVER_DELAY)
 	_over_tween.tween_callback(func() -> void:
-		_end_panel.open_won(state.level.id, earned, state.pieces_used)
+		_end_panel.open_won(id, earned, state.pieces_used, _last_reward, chest)
 		_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
 		Feedback.clear(CONFETTI_CHAIN))
+
+
+## One Button for every 100 points, paid once.
+func _pay_classic() -> void:
+	var total := Economy.classic_reward(state.scoring.score)
+	_last_reward = total - state.buttons_paid
+	state.buttons_paid = total
+	if _last_reward > 0:
+		Save.earn(_last_reward)
+
+
+## Pays the last reward once more after a rewarded ad.
+func _double_reward() -> void:
+	var amount := _last_reward
+	var watched: bool = await Ads.show_rewarded()
+	if not watched or amount <= 0:
+		return
+	_last_reward = 0
+	Save.earn(amount)
+	Feedback.clear(CONFETTI_CHAIN)
+	if _is_journey:
+		_end_panel.show_doubled(amount * 2)
+	else:
+		_over_coins.text = "+%d" % (amount * 2)
+		_over_double.hide()
 
 
 ## A moment to see the board, then an ad, then the panel.
@@ -618,6 +759,11 @@ func _show_game_over() -> void:
 		return
 	_over_score.text = str(state.scoring.score)
 	_over_help.visible = not _is_daily and not state.was_helped
+	if not _is_daily:
+		_pay_classic()
+	_over_coins.text = "+%d" % _last_reward
+	_over_coins.get_parent().visible = _last_reward > 0
+	_over_double.visible = _last_reward > 0
 	_after_loss(_over_panel.show)
 
 
@@ -631,6 +777,8 @@ func _layout() -> void:
 	if banner.y > 0.0:
 		Ads.place_banner(safe.get_center().x, safe.end.y)
 		safe.size.y -= banner.y + BANNER_GAP
+	else:
+		safe.size.y -= BOTTOM_GAP
 	var bar_space := 0.0 if _is_daily else BAR_SPACE
 	var cell := floorf(minf(
 		(safe.size.x - MARGIN * 2.0) / Board.SIZE,
@@ -663,6 +811,8 @@ func _layout() -> void:
 	_gear.position = Vector2(left if Save.is_rtl() else right - _gear.size.x, top)
 	_chain_view.position = Vector2(right - _chain_view.size.x if Save.is_rtl() else left, top)
 	_show_tray()
+	if _guide != null:
+		_move_guide_hand()
 
 
 # --- Tray ------------------------------------------------------------------
@@ -770,6 +920,9 @@ func _update_drag() -> void:
 func _drop() -> void:
 	var origin := _target_origin()
 	var landed := _board_view.position + (Vector2(origin) + Vector2(state.tray[_held].size) / 2.0) * _board_view.cell_size
+	if _guide != null:
+		_drop_in_guide(origin, landed)
+		return
 	var result := state.play(_held, origin)
 	if result == null:
 		_cancel_drag()
@@ -781,10 +934,18 @@ func _drop() -> void:
 	_clear_hint()
 	_board_view.queue_redraw()
 	_play_move_effects(result, landed)
+	Save.economy.count_up("lines", result.lines.count())
+	Save.economy.raise_to("chain", state.scoring.chain)
+	if result.board_empty:
+		Save.economy.count_up("empty")
 	if _is_daily:
 		if Save.daily.report_score(state.day, state.scoring.score):
 			_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
 			_popups.show_stamped(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
+			if Save.daily.full_months.has(state.day / 100) and not Save.owns_theme("stamp"):
+				Save.economy.themes.append("stamp")
+				Toast.show_text("STAMP_THEME_WON")
+			Reminder.refresh()
 		_show_best()
 	elif _is_journey:
 		_after_journey_move()
@@ -839,6 +1000,14 @@ func _make_over_panel() -> Control:
 	_over_best = UiKit.label("", 40, Color.WHITE)
 	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_over_best)
+	var coins := UiKit.coins("", 46, Color.WHITE)
+	_over_coins = coins.get_child(1)
+	column.add_child(coins)
+	_over_double = UiKit.button("DOUBLE_REWARD", Paper.theme.pieces[5], 38)
+	_over_double.custom_minimum_size = Vector2(500, 104)
+	_over_double.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_over_double.pressed.connect(_double_reward)
+	column.add_child(_over_double)
 	_over_help = UiKit.button("HELP_PIECES", Paper.theme.pieces[1], 38)
 	_over_help.custom_minimum_size = Vector2(500, 104)
 	_over_help.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

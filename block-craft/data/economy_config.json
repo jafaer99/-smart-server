@@ -1,0 +1,32 @@
+{
+	"classic_points_per_button": 100,
+	"win_first": 5,
+	"win_per_new_star": 5,
+	"win_hard": 15,
+	"win_super_hard": 30,
+	"world_chest": 100,
+	"buttons_per_ad": 30,
+	"gift": [20, 30, 40, 50, 70, 90, 150],
+	"prices": {"rotate": 60, "swap": 80, "scissors": 120, "shield": 150},
+	"achievements": [
+		{"stat": "lines", "target": 100, "reward": 30},
+		{"stat": "lines", "target": 1000, "reward": 80},
+		{"stat": "lines", "target": 5000, "reward": 200},
+		{"stat": "chain", "target": 5, "reward": 40},
+		{"stat": "chain", "target": 10, "reward": 120},
+		{"stat": "best", "target": 2000, "reward": 40},
+		{"stat": "best", "target": 10000, "reward": 150},
+		{"stat": "empty", "target": 1, "reward": 50},
+		{"stat": "empty", "target": 10, "reward": 200},
+		{"stat": "levels", "target": 10, "reward": 40},
+		{"stat": "levels", "target": 50, "reward": 120},
+		{"stat": "levels", "target": 200, "reward": 250},
+		{"stat": "levels", "target": 500, "reward": 500},
+		{"stat": "stars", "target": 50, "reward": 60},
+		{"stat": "stars", "target": 300, "reward": 200},
+		{"stat": "stamps", "target": 3, "reward": 60},
+		{"stat": "stamps", "target": 30, "reward": 300},
+		{"stat": "helpers", "target": 10, "reward": 50},
+		{"stat": "themes", "target": 3, "reward": 100}
+	]
+}

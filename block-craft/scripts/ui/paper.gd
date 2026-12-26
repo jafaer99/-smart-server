@@ -8,9 +8,29 @@ const THEME_PATH := "res://data/themes/%s.tres"
 const SHADOW_SIZE := 176.0 / 128.0
 const PATTERN_PX := 64.0
 
+## In the order of the shop.
+const THEMES: Array[String] = ["kraft", "night", "news", "pastel", "neon", "stamp"]
+
 static var theme: PaperTheme = load(THEME_PATH % "kraft")
 ## Color-blind help: a different mark on each piece color.
 static var show_patterns: bool = false
+
+
+static func load_theme(id: String) -> PaperTheme:
+	return load(THEME_PATH % id)
+
+
+## The paper colors of a Journey world, mixed with the current theme.
+static func world_colors(world: int) -> Dictionary:
+	var colors := Journey.palette(world)
+	colors["background"] = theme.background.lerp(colors["background"], theme.world_tint)
+	colors["board"] = theme.board.lerp(colors["board"], theme.world_tint)
+	return colors
+
+
+## A piece color that can be read as text on the background.
+static func ink(color: Color) -> Color:
+	return color.lightened(0.25) if theme.text.get_luminance() > 0.6 else color.darkened(0.25)
 
 
 static func draw_square(canvas: CanvasItem, pos: Vector2, cell: float, color_index: int, alpha: float = 1.0) -> void:

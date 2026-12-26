@@ -11,10 +11,10 @@
 - [x] 8. Journey engine and world map
 - [x] 9. Level generator, solver bot, 1200 levels, endless levels
 - [x] 10. Remaining obstacles, tutorials, hints and boosters with fake ads
-- [ ] 11. Buttons economy (also buys boosters), daily gift, themes shop, achievements
-- [ ] 12. Banner, rewarded and interstitial ads (test IDs), consent
-- [ ] 13. Remove Ads purchase
-- [ ] 14. Polish, store material, signed release
+- [x] 11. Buttons economy (also buys boosters), daily gift, themes shop, achievements
+- [x] 12. Banner, rewarded and interstitial ads (test IDs), consent
+- [x] 13. Remove Ads purchase
+- [x] 14. Polish, store material, signed release
 
 ## Added to the original brief
 

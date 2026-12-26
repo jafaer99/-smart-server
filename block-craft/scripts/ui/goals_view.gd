@@ -30,7 +30,7 @@ func _draw() -> void:
 		var done := state.goal_progress(i)
 		var finished: bool = done >= goal["target"]
 		draw_icon(self, _font, goal["type"], icon_center(i), state.level, Paper.theme.text)
-		var color := Paper.theme.pieces[2].darkened(0.35) if finished else Paper.theme.text
+		var color := Paper.ink(Paper.theme.pieces[2]) if finished else Paper.theme.text
 		draw_string(_font, Vector2(width * i, ICON + 31.0), "%d/%d" % [done, goal["target"]],
 			HORIZONTAL_ALIGNMENT_CENTER, width, 32, color)
 

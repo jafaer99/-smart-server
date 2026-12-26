@@ -32,7 +32,8 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_go_back()
+		# Later: the tree is busy while it hands out this message.
+		_go_back.call_deferred()
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready() and Daily.today() != _day:
 		# The app was left open overnight.
 		get_tree().reload_current_scene.call_deferred()
@@ -41,7 +42,7 @@ func _notification(what: int) -> void:
 func _build() -> void:
 	_add_label("DAILY", 56, Paper.theme.text)
 	var streak := Save.daily.streak(_day)
-	_add_label(tr("STREAK") % streak, 36, Paper.theme.pieces[0].darkened(0.15))
+	_add_label(tr("STREAK") % streak, 36, Paper.ink(Paper.theme.pieces[0]))
 
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UiKit.box(Paper.theme.card, 28, 24))

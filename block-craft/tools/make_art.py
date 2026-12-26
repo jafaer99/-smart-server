@@ -257,3 +257,94 @@ def scissors_draw(d, s):
 
 for name, draw in (("hint", hint_draw), ("rotate", rotate_draw), ("swap", swap_draw), ("scissors", scissors_draw)):
     layer(128, draw).save(OUT + "icon_" + name + ".png")
+
+
+# --- Milestone 11: money, menu icons and the squares of the other themes ------
+def coin_draw(d, s):
+    """A sewing button: rim, face and four holes."""
+    d.ellipse([8 * s, 12 * s, 120 * s, 124 * s], fill=(0, 0, 0, 60))
+    d.ellipse([8 * s, 6 * s, 120 * s, 118 * s], fill=(201, 134, 34, 255))
+    d.ellipse([13 * s, 9 * s, 115 * s, 111 * s], fill=(242, 179, 61, 255))
+    d.ellipse([28 * s, 24 * s, 100 * s, 96 * s], fill=(214, 148, 42, 255))
+    d.ellipse([30 * s, 28 * s, 98 * s, 96 * s], fill=(249, 200, 96, 255))
+    for x in (51, 77):
+        for y in (49, 75):
+            d.ellipse([(x - 8) * s, (y - 8) * s, (x + 8) * s, (y + 8) * s], fill=(122, 74, 16, 255))
+
+
+def gift_draw(d, s):
+    d.rectangle([22 * s, 58 * s, 106 * s, 110 * s], fill=W)
+    d.rounded_rectangle([14 * s, 38 * s, 114 * s, 60 * s], 4 * s, fill=W)
+    d.ellipse([34 * s, 14 * s, 64 * s, 40 * s], outline=W, width=8 * s)
+    d.ellipse([64 * s, 14 * s, 94 * s, 40 * s], outline=W, width=8 * s)
+    d.rectangle([59 * s, 40 * s, 69 * s, 110 * s], fill=(0, 0, 0, 70))
+    d.rectangle([22 * s, 60 * s, 106 * s, 64 * s], fill=(0, 0, 0, 70))
+
+
+def shop_draw(d, s):
+    d.rectangle([24 * s, 56 * s, 104 * s, 110 * s], fill=W)
+    d.polygon([(26 * s, 18 * s), (102 * s, 18 * s), (116 * s, 52 * s), (12 * s, 52 * s)], fill=W)
+    for i in range(4):
+        d.pieslice([(12 + i * 26) * s, 38 * s, (38 + i * 26) * s, 66 * s], 0, 180, fill=W)
+    d.rectangle([54 * s, 74 * s, 76 * s, 110 * s], fill=(0, 0, 0, 80))
+
+
+def trophy_draw(d, s):
+    d.arc([14 * s, 22 * s, 54 * s, 66 * s], 60, 300, fill=W, width=8 * s)
+    d.arc([74 * s, 22 * s, 114 * s, 66 * s], 240, 480, fill=W, width=8 * s)
+    d.rectangle([34 * s, 14 * s, 94 * s, 48 * s], fill=W)
+    d.pieslice([34 * s, 12 * s, 94 * s, 80 * s], 0, 180, fill=W)
+    d.rectangle([58 * s, 76 * s, 70 * s, 98 * s], fill=W)
+    d.rounded_rectangle([38 * s, 96 * s, 90 * s, 112 * s], 4 * s, fill=W)
+
+
+def shield_draw(d, s):
+    d.polygon([(64 * s, 10 * s), (110 * s, 26 * s), (106 * s, 72 * s), (64 * s, 118 * s), (22 * s, 72 * s), (18 * s, 26 * s)], fill=W)
+    d.line([(44 * s, 60 * s), (60 * s, 78 * s), (88 * s, 42 * s)], fill=(0, 0, 0, 110), width=10 * s)
+
+
+def no_ads_draw(d, s):
+    d.rounded_rectangle([26 * s, 40 * s, 102 * s, 88 * s], 6 * s, outline=W, width=8 * s)
+    d.ellipse([8 * s, 8 * s, 120 * s, 120 * s], outline=W, width=11 * s)
+    d.line([(28 * s, 28 * s), (100 * s, 100 * s)], fill=W, width=11 * s)
+
+
+for name, draw in (("coin", coin_draw), ("gift", gift_draw), ("shop", shop_draw), ("trophy", trophy_draw), ("shield", shield_draw), ("no_ads", no_ads_draw)):
+    layer(128, draw).save(OUT + "icon_" + name + ".png")
+
+n = 128
+yy, xx = np.mgrid[0:n, 0:n] + 0.5
+u, v = (xx - 64) / 64, (yy - 64) / 64
+
+
+def rounded(margin, radius):
+    return big_mask(n, lambda d, s: d.rounded_rectangle([margin * s, margin * s, (n - margin) * s - 1, (n - margin) * s - 1], radius * s, fill=255))
+
+
+# Night: four facets folded to the middle.
+facet = np.where(np.abs(u) > np.abs(v), np.where(u < 0, 0.93, 0.78), np.where(v < 0, 1.0, 0.68))
+for crease in (u - v, u + v):
+    facet += 0.05 * np.exp(-(crease * 40 + 1.2) ** 2) - 0.05 * np.exp(-(crease * 40 - 1.2) ** 2)
+save_gray(facet + grain(n, 0.008), rounded(4, 5), "square_night.png")
+
+# Newsprint: a flat cutting with a headline and lines of text.
+news = np.full((n, n), 0.96)
+news[22:36, 18:110] = 0.78
+for row in range(48, 112, 11):
+    news[row:row + 4, 18:(110 if row < 100 else 74)] = 0.84
+save_gray(news + grain(n, 0.02), rounded(4, 2), "square_news.png")
+
+# Pastel: a soft pillow.
+bulge = np.clip(1 - (np.abs(u) ** 4 + np.abs(v) ** 4) * 0.55, 0, 1)
+save_gray(0.86 + 0.14 * bulge - 0.06 * v + 0.10 * np.exp(-((u + 0.45) ** 2 + (v + 0.5) ** 2) * 18), rounded(4, 26), "square_pastel.png")
+
+# Neon: a bright rim around a dark glowing middle.
+edge = 60 - np.maximum(np.abs(xx - 64), np.abs(yy - 64))
+save_gray(np.clip(0.42 + 0.65 * np.exp(-((edge - 6) / 4.0) ** 2) + 0.28 * np.exp(-np.abs(edge - 6) / 9.0), 0, 1), rounded(4, 12), "square_neon.png")
+
+# Stamp: a perforated edge and a frame.
+holes = rounded(5, 2) * (1 - big_mask(n, lambda d, s: [d.ellipse([(a - 5) * s, (b - 5) * s, (a + 5) * s, (b + 5) * s], fill=255)
+    for i in range(6) for a, b in ((14 + i * 20, 4), (14 + i * 20, 124), (4, 14 + i * 20), (124, 14 + i * 20))] and None))
+frame = np.maximum(np.abs(xx - 64), np.abs(yy - 64))
+stamp = np.where(frame > 46, 1.0, 0.80) + np.where(np.abs(frame - 42) < 1.5, 0.12, 0) + 0.10 * (np.hypot(u, v) < 0.42)
+save_gray(stamp + grain(n, 0.008), holes, "square_stamp.png")

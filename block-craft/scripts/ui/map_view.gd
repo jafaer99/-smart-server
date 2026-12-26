@@ -133,7 +133,7 @@ func _draw() -> void:
 
 ## A sheet of the world's paper with its name at the bottom edge.
 func _draw_world(world: int) -> void:
-	var colors := Journey.palette(world)
+	var colors := Paper.world_colors(world)
 	var floor_y := _y((world - 1) * WORLD_HEIGHT - WORLD_GAP + STEP / 2.0)
 	var top_y := floor_y - WORLD_HEIGHT
 	if world == 1:
@@ -171,7 +171,7 @@ func _draw_node(level: int) -> void:
 	var highest: int = Save.journey.highest
 	var tag := Journey.tag_of(level)
 	var radius := NODE * (1.25 if tag == "super_hard" else 1.0)
-	var color: Color = Journey.palette(Journey.world_of(level))["accent"]
+	var color: Color = Paper.world_colors(Journey.world_of(level))["accent"]
 	if tag == "hard":
 		color = Paper.theme.pieces[0]
 	elif tag == "super_hard":
@@ -193,7 +193,7 @@ func _draw_node(level: int) -> void:
 		draw_texture_rect(Paper.theme.plane, Rect2(at + Vector2((radius + 48.0) * (1.0 if at.x > size.x / 2.0 else -1.0) - 32.0, -32.0), Vector2(64, 64)), false, Paper.theme.pieces[0])
 	if tag != "normal":
 		var side := -1.0 if at.x > size.x / 2.0 else 1.0
-		_text(tr("TAG_" + tag), at + Vector2(side * (radius + 100.0), 0), 28, color.darkened(0.25), 180.0)
+		_text(tr("TAG_" + tag), at + Vector2(side * (radius + 100.0), 0), 28, Paper.ink(color), 180.0)
 
 
 func _text(text: String, middle: Vector2, font_size: int, color: Color, width: float) -> void:
