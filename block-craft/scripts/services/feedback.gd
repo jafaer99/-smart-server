@@ -1,15 +1,11 @@
 class_name Feedback
 extends Node
-## Sounds and vibration in one place. The settings screen (Milestone 5) will
-## change the two switches below.
+## Sounds and vibration in one place. Both can be turned off in the settings.
 
 const DROP_MS := 20
 const CLEAR_MS := 45
 ## Each chain level raises the clear sound by one semitone.
 const PITCH_STEP := 1.0594631
-
-var sound_on: bool = true
-var vibration_on: bool = true
 
 var _players: Dictionary = {}
 
@@ -41,12 +37,12 @@ func game_over() -> void:
 
 
 func _play(sound: String, pitch: float = 1.0) -> void:
-	if sound_on:
+	if Save.sound_on:
 		var player: AudioStreamPlayer = _players[sound]
 		player.pitch_scale = pitch
 		player.play()
 
 
 func _vibrate(milliseconds: int, strength: float) -> void:
-	if vibration_on:
+	if Save.vibration_on:
 		Input.vibrate_handheld(milliseconds, strength)

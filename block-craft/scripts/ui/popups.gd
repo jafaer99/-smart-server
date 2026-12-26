@@ -2,14 +2,13 @@ class_name Popups
 extends Control
 ## Short floating texts over the board: praise words and points.
 
-## Index 0 is praise level 1. English comes with translations in Milestone 5:
-## Nice!, Great!, Crafty!, Masterpiece!
-const PRAISE: Array[String] = ["جميل!", "رائع!", "مبدع!", "تحفة فنية!"]
-
-
 func show_praise(level: int, center: Vector2) -> void:
 	if level > 0:
-		_float_text(PRAISE[level - 1], center, 84 + level * 6, Paper.PIECES[(level + 1) % Paper.PIECES.size()], 1.0)
+		_float_text(tr("PRAISE_%d" % level), center, 84 + level * 6, Paper.PIECES[(level + 1) % Paper.PIECES.size()], 1.0)
+
+
+func show_new_best(center: Vector2) -> void:
+	_float_text(tr("NEW_BEST"), center, 76, Paper.PIECES[4], 1.4)
 
 
 func show_points(points: int, center: Vector2) -> void:
@@ -24,6 +23,9 @@ func clear_all() -> void:
 func _float_text(text: String, center: Vector2, font_size: int, color: Color, hold: float) -> void:
 	var label := Label.new()
 	label.text = text
+	if text.begins_with("+"):
+		# Keep "+120" in this order in Arabic too.
+		label.text_direction = Control.TEXT_DIRECTION_LTR
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)

@@ -5,7 +5,7 @@
 - [x] 2. Core loop: tray, clearing, game over, restart
 - [x] 3. Scoring, chain, praise words, sound and vibration
 - [x] 4. Piece dealer: data-driven pieces, weights, seed, fairness
-- [ ] 5. Save and resume, best score, settings, Arabic/English
+- [x] 5. Save and resume, best score, settings, Arabic/English
 - [ ] 6. Paper-craft visuals, main menu, themes
 - [ ] 7. Daily Challenge
 - [ ] 8. Journey engine and world map

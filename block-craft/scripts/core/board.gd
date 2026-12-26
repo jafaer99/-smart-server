@@ -100,3 +100,20 @@ func _find_lines(extra: Dictionary) -> Lines:
 		if col_full:
 			lines.cols.append(i)
 	return lines
+
+
+func to_array() -> PackedInt32Array:
+	return _cells.duplicate()
+
+
+## Loads saved cells. Returns false and changes nothing if they are not valid.
+func load_array(values: Array, color_count: int) -> bool:
+	if values.size() != _cells.size():
+		return false
+	var loaded := PackedInt32Array()
+	for value: Variant in values:
+		if not (value is float or value is int) or value < EMPTY or value >= color_count:
+			return false
+		loaded.append(int(value))
+	_cells = loaded
+	return true

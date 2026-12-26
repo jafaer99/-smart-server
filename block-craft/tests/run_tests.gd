@@ -8,6 +8,9 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	# Autoloads become ready on the first frame. Then leave the real save alone.
+	await process_frame
+	root.get_node("Save").open("user://test_save.json")
 	_test_piece()
 	_test_board()
 	_test_lines()
@@ -15,7 +18,9 @@ func _initialize() -> void:
 	_test_pieces_data()
 	_test_dealer()
 	_test_run()
+	_test_saving()
 	await _test_dragging()
+	await _test_resume()
 	# Let the freed scene and its sounds go away before quitting.
 	await create_timer(0.2).timeout
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -286,6 +291,99 @@ func _random_move(run: GameState, picker: RandomNumberGenerator) -> Array:
 				if run.board.can_place(run.tray[slot], Vector2i(x, y)):
 					moves.append([slot, Vector2i(x, y)])
 	return [] if moves.is_empty() else moves[picker.randi_range(0, moves.size() - 1)]
+
+
+func _through_json(run: GameState) -> GameState:
+	return GameState.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())))
+
+
+func _test_saving() -> void:
+	# Two copies of a run, one saved and loaded after every move, stay equal.
+	var same := true
+	for run_seed in 10:
+		var run := GameState.new(4000000000 + run_seed)
+		var copy := _through_json(run)
+		var picker := RandomNumberGenerator.new()
+		picker.seed = run_seed
+		while not run.is_over:
+			var move := _random_move(run, picker)
+			run.play(move[0], move[1])
+			copy.play(move[0], move[1])
+			same = same and JSON.stringify(run.to_dict()) == JSON.stringify(copy.to_dict())
+			if run.is_over:
+				check(_through_json(run) == null, "a finished run is not resumed")
+			else:
+				copy = _through_json(copy)
+				if copy == null:
+					same = false
+					break
+	check(same, "a run survives saving after every move")
+
+	var good := GameState.new(1).to_dict()
+	for broken: Dictionary in [{}, {"board": []}, {"tray": [null]}, {"tray": [{"id": "nope"}, null, null]}, {"score": "x"}]:
+		var data: Dictionary = {} if broken.is_empty() else good.merged(broken, true)
+		check(GameState.from_dict(data) == null, "damaged run is refused: %s" % broken)
+
+	var save: Node = root.get_node("Save")
+	var path := "user://test_save.json"
+	DirAccess.remove_absolute(path)
+	save.open(path)
+	check(save.best_classic == 0 and save.sound_on and save.classic_run.is_empty(), "a new player gets the defaults")
+	save.best_classic = 777
+	save.sound_on = false
+	save.set_language("en")
+	save.open(path)
+	check(save.best_classic == 777 and not save.sound_on and save.vibration_on and save.language == "en", "settings are kept")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{ broken")
+	file.close()
+	save.open(path)
+	check(save.best_classic == 0, "a broken file gives the defaults, no crash")
+	save.write()
+
+
+## Closes and reopens the real scene in the middle of a run.
+func _test_resume() -> void:
+	var save: Node = root.get_node("Save")
+	save.best_classic = 5
+	save.classic_run = {}
+	save.set_language("ar")
+	var game: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var piece: Piece = game.state.tray[0]
+	var spot := _finger_for(game, piece, Vector2i(0, 0))
+	_touch(0, game._slot_rect(0).get_center(), true)
+	_drag(0, spot)
+	_touch(0, spot, false)
+	var before := JSON.stringify(game.state.to_dict())
+	check(game.state.scoring.score == piece.cells.size(), "a move was made")
+	game.free()
+	save.open("user://test_save.json")
+	game = load("res://scenes/game.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	check(JSON.stringify(game.state.to_dict()) == before, "the game continues where it was")
+
+	check(game._gear.position.x < 200.0 and game._best_label.text.begins_with("الأفضل"), "Arabic layout")
+	game._open_settings()
+	_touch(0, game._slot_rect(1).get_center(), true)
+	check(game._finger == game.NONE, "no dragging behind the settings")
+	_touch(0, game._slot_rect(1).get_center(), false)
+	save.set_language("en")
+	await process_frame
+	check(game._gear.position.x > 500.0 and game._best_label.text.begins_with("Best"), "English layout")
+	game._settings.hide()
+
+	# Beating the record is announced once.
+	game.start_state(GameState.new(2))
+	save.best_classic = 3
+	game._is_record = false
+	game.state.scoring.score = 4
+	check(game._update_best() and save.best_classic == 4, "new best is noticed")
+	game.state.scoring.score = 9
+	check(not game._update_best() and save.best_classic == 9, "and only once")
+	game.queue_free()
 
 
 ## Plays the real scene with simulated fingers.

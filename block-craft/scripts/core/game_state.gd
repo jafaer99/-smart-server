@@ -52,3 +52,47 @@ func refresh_game_over() -> void:
 
 func _deal() -> void:
 	tray = dealer.deal(board, PieceLibrary.progress_for(scoring.score))
+
+
+# --- Saving ----------------------------------------------------------------
+
+## Plain data that survives JSON.
+func to_dict() -> Dictionary:
+	var pieces: Array = []
+	for piece: Piece in tray:
+		pieces.append(null if piece == null else {"id": piece.id, "color": piece.color})
+	return {
+		"seed": dealer.run_seed,
+		"trays_dealt": dealer.trays_dealt,
+		"board": Array(board.to_array()),
+		"tray": pieces,
+		"score": scoring.score,
+		"chain": scoring.chain,
+		"misses": scoring.misses,
+	}
+
+
+## Rebuilds a saved run. Returns null if the data is damaged or the run is over.
+static func from_dict(data: Dictionary) -> GameState:
+	for key: String in ["seed", "trays_dealt", "score", "chain", "misses"]:
+		if not (data.get(key) is float or data.get(key) is int):
+			return null
+	if not data.get("board") is Array or not data.get("tray") is Array or data["tray"].size() != TRAY_SIZE:
+		return null
+	var run := GameState.new(int(data["seed"]))
+	if not run.board.load_array(data["board"], Dealer.COLOR_COUNT):
+		return null
+	for slot in TRAY_SIZE:
+		var saved: Variant = data["tray"][slot]
+		run.tray[slot] = null
+		if saved is Dictionary:
+			var color := clampi(int(saved.get("color", 0)), 0, Dealer.COLOR_COUNT - 1)
+			run.tray[slot] = PieceLibrary.create(str(saved.get("id", "")), color)
+			if run.tray[slot] == null:
+				return null
+	run.dealer.trays_dealt = int(data["trays_dealt"])
+	run.scoring.score = maxi(0, int(data["score"]))
+	run.scoring.chain = clampi(int(data["chain"]), 0, Scoring.MAX_CHAIN)
+	run.scoring.misses = clampi(int(data["misses"]), 0, Scoring.CHAIN_MISSES - 1)
+	run.refresh_game_over()
+	return null if run.is_over else run

@@ -27,9 +27,14 @@ var state: GameState
 var _board_view: BoardView
 var _piece_views: Array[PieceView] = []
 var _tweens: Array[Tween] = [null, null, null]
-var _restart_button: Button
+var _gear: GearButton
+var _settings: SettingsPanel
 var _over_panel: Control
 var _over_score: Label
+var _over_best: Label
+var _best_label: Label
+## True once this run holds the record, so "New best!" shows only once.
+var _is_record: bool = false
 var _score_label: Label
 var _score_tween: Tween
 var _shown_score: int = 0
@@ -48,6 +53,8 @@ var _lift: float = 0.0
 
 
 func _ready() -> void:
+	# The board is never mirrored; _layout() places the header for each language.
+	layout_direction = Control.LAYOUT_DIRECTION_LTR
 	_feedback = Feedback.new()
 	add_child(_feedback)
 
@@ -55,15 +62,15 @@ func _ready() -> void:
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board_view)
 
-	_restart_button = _make_button("إعادة")
-	add_child(_restart_button)
+	_gear = GearButton.new()
+	_gear.pressed.connect(_open_settings)
+	add_child(_gear)
 
-	_score_label = Label.new()
-	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_best_label = UiKit.label("", 26, Color(Paper.TEXT, 0.7))
+	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_best_label)
+	_score_label = UiKit.label("", 68)
 	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_score_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_score_label.add_theme_font_size_override("font_size", 80)
-	_score_label.add_theme_color_override("font_color", Paper.TEXT)
 	add_child(_score_label)
 	_chain_view = ChainView.new()
 	add_child(_chain_view)
@@ -81,8 +88,15 @@ func _ready() -> void:
 
 	_over_panel = _make_over_panel()
 	add_child(_over_panel)
+	_settings = SettingsPanel.new()
+	_settings.new_game_requested.connect(_new_run)
+	add_child(_settings)
 
-	_new_run()
+	var saved := GameState.from_dict(Save.classic_run)
+	if saved != null:
+		start_state(saved)
+	else:
+		_new_run()
 	resized.connect(_layout)
 	Ads.banner_space_changed.connect(_layout)
 	Ads.show_banner()
@@ -94,13 +108,21 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if _finger != NONE:
 			_cancel_drag()
+	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_show_best()
+		_layout()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _settings.visible:
+			_settings.hide()
+		else:
+			get_tree().quit()
 
 
 func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
 	if touch != null:
 		if touch.pressed:
-			if _finger == NONE and not state.is_over:
+			if _finger == NONE and not state.is_over and not _settings.visible:
 				_start_drag(touch.index, touch.position)
 		elif touch.index == _finger:
 			_finger_pos = touch.position
@@ -123,6 +145,34 @@ func _new_run() -> void:
 	var picker := RandomNumberGenerator.new()
 	picker.randomize()
 	start_state(GameState.new(picker.randi()))
+	_save_run()
+
+
+func _save_run() -> void:
+	Save.classic_run = {} if state.is_over else state.to_dict()
+	Save.write()
+
+
+func _open_settings() -> void:
+	if _finger != NONE:
+		_cancel_drag()
+	_settings.open()
+
+
+## Keeps the best score up to date. Returns true the moment the record falls.
+func _update_best() -> bool:
+	if state.scoring.score <= Save.best_classic:
+		return false
+	Save.best_classic = state.scoring.score
+	_show_best()
+	var just_beaten := not _is_record
+	_is_record = true
+	return just_beaten
+
+
+func _show_best() -> void:
+	_best_label.text = tr("BEST") % Save.best_classic
+	_over_best.text = _best_label.text
 
 
 func start_state(new_state: GameState) -> void:
@@ -137,6 +187,9 @@ func start_state(new_state: GameState) -> void:
 	if _score_tween != null:
 		_score_tween.kill()
 	_set_shown_score(state.scoring.score)
+	# With no record yet, the very first run should not celebrate every move.
+	_is_record = Save.best_classic == 0 or state.scoring.score >= Save.best_classic
+	_show_best()
 	_show_tray()
 
 
@@ -201,11 +254,17 @@ func _layout() -> void:
 
 	var tray_top := _board_view.position.y + side + 20.0
 	_tray_rect = Rect2(_board_view.position.x, tray_top, side, safe.end.y - tray_top)
-	_restart_button.size = Vector2(190, 76)
-	_restart_button.position = Vector2(safe.end.x - MARGIN - 190.0, safe.position.y + HEADER_TOP)
-	_score_label.size = Vector2(safe.size.x - 440.0, 110)
-	_score_label.position = Vector2(safe.position.x + 220.0, safe.position.y + HEADER_TOP)
-	_chain_view.position = safe.position + Vector2(MARGIN, HEADER_TOP)
+	var top := safe.position.y + HEADER_TOP
+	_best_label.size = Vector2(safe.size.x - 440.0, 34)
+	_best_label.position = Vector2(safe.position.x + 220.0, top - 6.0)
+	_score_label.size = Vector2(safe.size.x - 440.0, 84)
+	_score_label.position = Vector2(safe.position.x + 220.0, top + 28.0)
+	# Arabic reads right to left, so the two corners swap.
+	_gear.size = Vector2(110, 110)
+	var left := safe.position.x + MARGIN
+	var right := safe.end.x - MARGIN
+	_gear.position = Vector2(left if Save.is_rtl() else right - _gear.size.x, top)
+	_chain_view.position = Vector2(right - _chain_view.size.x if Save.is_rtl() else left, top)
 	_show_tray()
 
 
@@ -316,6 +375,9 @@ func _drop() -> void:
 	_piece_views[slot].hide()
 	_board_view.queue_redraw()
 	_play_move_effects(result)
+	if _update_best():
+		_popups.show_new_best(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
+	_save_run()
 	if result.dealt:
 		_show_tray()
 	else:
@@ -351,42 +413,22 @@ func _kill_tween(slot: int) -> void:
 
 
 # --- Widgets ---------------------------------------------------------------
-# Arabic text is fixed here for now; Milestone 5 moves all text to translations.
-# Glyphs come from the phone's own Arabic font until a game font is added.
-
-func _make_button(text: String) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 34)
-	button.pressed.connect(_new_run)
-	return button
-
 
 func _make_over_panel() -> Control:
-	var shade := ColorRect.new()
-	shade.color = Color(Paper.TEXT, 0.6)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.z_index = 2
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 40)
-	center.add_child(box)
-	var title := Label.new()
-	title.text = "لا توجد حركات أخرى"
+	var made := UiKit.overlay(false)
+	var column: VBoxContainer = made[1]
+	var title := UiKit.label("NO_MORE_MOVES", 60, Color.WHITE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 64)
-	box.add_child(title)
-	_over_score = Label.new()
+	column.add_child(title)
+	_over_score = UiKit.label("", 120, Paper.PIECES[1])
 	_over_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_over_score.add_theme_font_size_override("font_size", 120)
-	_over_score.add_theme_color_override("font_color", Paper.PIECES[1])
-	box.add_child(_over_score)
-	var again := _make_button("العب مجددًا")
+	column.add_child(_over_score)
+	_over_best = UiKit.label("", 40, Color.WHITE)
+	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_over_best)
+	var again := UiKit.button("PLAY_AGAIN", Paper.PIECES[2], 46)
 	again.custom_minimum_size = Vector2(340, 110)
-	again.add_theme_font_size_override("font_size", 44)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(again)
-	return shade
+	again.pressed.connect(_new_run)
+	column.add_child(again)
+	return made[0]

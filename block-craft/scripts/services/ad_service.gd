@@ -34,7 +34,7 @@ func _ready() -> void:
 	_layer.hide()
 	add_child(_layer)
 	_box = Label.new()
-	_box.text = "إعلان تجريبي"
+	_box.text = "TEST_AD"
 	_box.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_box.add_theme_font_size_override("font_size", 30)
