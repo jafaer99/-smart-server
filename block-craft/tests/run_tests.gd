@@ -377,6 +377,10 @@ func _test_resume() -> void:
 	save.set_language("en")
 	await process_frame
 	check(game._gear.position.x > 500.0 and game._best_label.text.begins_with("Best"), "English layout")
+	var was_on: bool = save.sound_on
+	game._settings._sound.pressed.emit()
+	check(save.sound_on != was_on and game._settings._sound.is_on == save.sound_on, "a switch changes its setting")
+	game._settings._sound.pressed.emit()
 	game._settings.hide()
 
 	# Beating the record is announced once.

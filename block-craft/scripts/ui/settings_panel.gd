@@ -11,10 +11,10 @@ const ROW_WIDTH := 540.0
 
 var _in_game: bool
 var _layer: ColorRect
-var _music: Button
-var _sound: Button
-var _patterns: Button
-var _vibration: Button
+var _music: SlideSwitch
+var _sound: SlideSwitch
+var _patterns: SlideSwitch
+var _vibration: SlideSwitch
 var _languages: Dictionary = {}
 
 
@@ -102,30 +102,24 @@ func _changed() -> void:
 
 func _refresh() -> void:
 	_layer.layout_direction = Control.LAYOUT_DIRECTION_RTL if Save.is_rtl() else Control.LAYOUT_DIRECTION_LTR
-	_paint_switch(_music, Save.music_on)
-	_paint_switch(_patterns, Save.patterns_on)
-	_paint_switch(_sound, Save.sound_on)
-	_paint_switch(_vibration, Save.vibration_on)
+	_music.set_on(Save.music_on)
+	_patterns.set_on(Save.patterns_on)
+	_sound.set_on(Save.sound_on)
+	_vibration.set_on(Save.vibration_on)
 	for code: String in _languages:
 		var chosen := TranslationServer.get_locale().begins_with(code)
 		UiKit.paint(_languages[code], Paper.theme.pieces[3] if chosen else Paper.theme.board)
 
 
-func _paint_switch(target: Button, is_on: bool) -> void:
-	target.text = "ON" if is_on else "OFF"
-	UiKit.paint(target, Paper.theme.pieces[2] if is_on else Paper.theme.board)
-
-
-func _add_switch(column: VBoxContainer, text: String) -> Button:
-	var result := UiKit.button("ON", Paper.theme.pieces[2], 32)
-	result.custom_minimum_size.x = 190
+func _add_switch(column: VBoxContainer, text: String) -> SlideSwitch:
+	var result := SlideSwitch.new()
 	_add_row(column, text).add_child(result)
 	return result
 
 
 func _add_row(column: VBoxContainer, text: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.x = ROW_WIDTH
+	row.custom_minimum_size = Vector2(ROW_WIDTH, 78)
 	row.add_theme_constant_override("separation", 14)
 	var caption := UiKit.label(text, 36, Paper.theme.card_text)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
