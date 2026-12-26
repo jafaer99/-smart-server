@@ -60,7 +60,7 @@ MAP,Map,الخريطة
 RETRY,Try again,حاول مجددًا
 NEXT_LEVEL,Next level,المرحلة التالية
 LEVEL_DONE,Level complete!,أكملت المرحلة!
-LEVEL_SOON,More levels are coming soon,المزيد من المراحل قريبًا
+LEVEL_SOON,Preparing this level...,يتم تجهيز المرحلة...
 PIECES_USED,Pieces used: %d,القطع المستخدمة: %d
 HELP_PIECES,3 small pieces (ad),3 قطع صغيرة (إعلان)
 GOAL_score,Reach %d points,النقاط المطلوبة: %d
@@ -71,5 +71,12 @@ GOAL_chain,Reach chain x%d,أوصل السلسلة إلى x%d
 GOAL_WORD_score,Points,نقاط
 GOAL_WORD_chain,Chain,السلسلة
 HINT_PIN,Clear a row or column through a pin to remove it.,امسح صفًا أو عمودًا يمر بالدبوس لتزيله.
+PIECE_LIMIT,Pieces allowed: %d,القطع المسموحة: %d
+PIECES_LEFT,Pieces left: %d,القطع الباقية: %d
+OUT_OF_PIECES,Out of pieces,انتهت القطع
+HINT_BOX,A box must be cleared three times.,الصندوق يحتاج ثلاث مسحات.
+HINT_WEIGHT,A paperweight never moves. It counts as a filled cell.,الثقل لا يتحرك أبدًا ويُحسب خانة ممتلئة.
+HINT_KEY,Collect the key to open the locks.,اجمع المفتاح لتفتح الأقفال.
 HINT_TAPE,Tape must be cleared twice.,الشريط اللاصق يحتاج مسحتين.
 HINT_STAR,"Fill a star's cell, then clear its row or column.",املأ خانة النجمة ثم امسح صفها أو عمودها.
+TEST_SKIP,Test: skip 50 levels,تجربة: تخطي 50 مرحلة

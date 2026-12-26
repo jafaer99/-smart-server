@@ -49,6 +49,8 @@ func play(slot: int, origin: Vector2i) -> MoveResult:
 	result.cleared = report.removed
 	result.obstacles.assign(report.destroyed.keys())
 	result.stars = report.stars
+	result.keys = report.keys
+	result.unlocked = report.unlocked
 	result.board_empty = result.lines.count() > 0 and board.is_empty()
 	scoring.apply(result, piece.cells.size())
 	if level != null and _update_goals(result):
@@ -89,7 +91,14 @@ func goal_progress(index: int) -> int:
 			return mini(best_chain, target)
 
 
-## After a failed level: 3 small pieces to go on with.
+## Pieces left before a level with a piece limit ends, or -1 without a limit.
+func pieces_left() -> int:
+	if level == null or level.piece_limit == 0:
+		return -1
+	return maxi(0, level.piece_limit + (TRAY_SIZE if was_helped else 0) - pieces_used)
+
+
+## After a failed level: 3 small pieces to go on with. They also raise the limit.
 func help() -> void:
 	was_helped = true
 	tray = dealer.deal_small(board, _progress())
@@ -102,6 +111,8 @@ func fits(slot: int) -> bool:
 
 func refresh_game_over() -> void:
 	is_over = true
+	if pieces_left() == 0:
+		return
 	for slot in TRAY_SIZE:
 		if fits(slot):
 			is_over = false
@@ -156,6 +167,9 @@ static func from_dict(data: Dictionary) -> GameState:
 	var level_id := _whole(data, "level")
 	var saved_level: Level = LevelSource.load_level(level_id) if level_id > 0 else null
 	if level_id > 0 and saved_level == null:
+		return null
+	if saved_level != null and saved_level.run_seed != int(data["seed"]):
+		# The level's data changed since this was saved.
 		return null
 	var run := GameState.new(int(data["seed"]), _whole(data, "day"), saved_level)
 	if not run.board.load_dict(data["board"]):

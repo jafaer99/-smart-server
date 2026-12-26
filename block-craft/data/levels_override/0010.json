@@ -1,0 +1,33 @@
+{
+	"board": [
+		"........",
+		"........",
+		"........",
+		"........",
+		"........",
+		"........",
+		"........",
+		"........"
+	],
+	"difficulty": 0.2,
+	"goals": [
+		{
+			"target": 9,
+			"type": "lines"
+		},
+		{
+			"target": 300,
+			"type": "score"
+		}
+	],
+	"id": 10,
+	"piece_limit": 0,
+	"piece_weights": {},
+	"seed": 7200,
+	"star_pieces": [
+		26,
+		39
+	],
+	"tag": "hard",
+	"world": 1
+}

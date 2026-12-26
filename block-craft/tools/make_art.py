@@ -169,3 +169,53 @@ Image.alpha_composite(base, layer(128, pin_draw)).save(OUT + "pin.png")
 one = Image.alpha_composite(base, layer(128, lambda d, s: strip(d, s, True)))
 one.save(OUT + "tape_1.png")
 Image.alpha_composite(one, layer(128, lambda d, s: strip(d, s, False))).save(OUT + "tape_2.png")
+
+
+def box_draw(damage):
+    def draw(d, s):
+        edge, face, tape = (150, 106, 62, 255), (199, 152, 100, 255), (228, 200, 150, 255)
+        d.rounded_rectangle([10 * s, 10 * s, 118 * s, 118 * s], 8 * s, fill=edge)
+        d.rounded_rectangle([15 * s, 15 * s, 113 * s, 113 * s], 6 * s, fill=face)
+        d.line([(15 * s, 64 * s), (113 * s, 64 * s)], fill=edge, width=3 * s)
+        d.rectangle([54 * s, 15 * s, 74 * s, 113 * s], fill=tape)
+        # Every hit tears one more corner open.
+        if damage >= 1:
+            d.polygon([(113 * s, 15 * s), (68 * s, 15 * s), (82 * s, 30 * s), (88 * s, 26 * s), (96 * s, 46 * s), (113 * s, 58 * s)], fill=(74, 52, 34, 255))
+        if damage >= 2:
+            d.polygon([(15 * s, 113 * s), (62 * s, 113 * s), (50 * s, 96 * s), (40 * s, 98 * s), (32 * s, 78 * s), (15 * s, 70 * s)], fill=(74, 52, 34, 255))
+            d.line([(40 * s, 22 * s), (50 * s, 44 * s), (42 * s, 60 * s)], fill=edge, width=4 * s)
+    return draw
+
+
+def weight_draw(d, s):
+    d.rounded_rectangle([12 * s, 12 * s, 116 * s, 116 * s], 18 * s, fill=(58, 66, 78, 255))
+    d.rounded_rectangle([18 * s, 16 * s, 110 * s, 104 * s], 15 * s, fill=(92, 102, 118, 255))
+    d.ellipse([40 * s, 36 * s, 88 * s, 84 * s], fill=(58, 66, 78, 255))
+    d.ellipse([44 * s, 34 * s, 84 * s, 74 * s], fill=(150, 160, 176, 255))
+    d.ellipse([52 * s, 40 * s, 66 * s, 50 * s], fill=(235, 240, 246, 200))
+
+
+def lock_draw(d, s):
+    d.rounded_rectangle([6 * s, 6 * s, 122 * s, 122 * s], 8 * s, fill=(60, 48, 40, 120))
+    d.arc([42 * s, 24 * s, 86 * s, 76 * s], 180, 360, fill=(226, 222, 212, 255), width=10 * s)
+    d.line([(47 * s, 48 * s), (47 * s, 62 * s)], fill=(226, 222, 212, 255), width=10 * s)
+    d.line([(81 * s, 48 * s), (81 * s, 62 * s)], fill=(226, 222, 212, 255), width=10 * s)
+    d.rounded_rectangle([32 * s, 58 * s, 96 * s, 106 * s], 8 * s, fill=(242, 179, 61, 255))
+    d.ellipse([57 * s, 70 * s, 71 * s, 84 * s], fill=(90, 62, 24, 255))
+    d.polygon([(61 * s, 80 * s), (67 * s, 80 * s), (70 * s, 97 * s), (58 * s, 97 * s)], fill=(90, 62, 24, 255))
+
+
+def key_draw(d, s):
+    for off, color in ((4, (0, 0, 0, 70)), (0, (242, 179, 61, 255))):
+        d.ellipse([(18 + 0) * s, (40 + off) * s, 66 * s, (88 + off) * s], fill=color)
+        d.rectangle([60 * s, (58 + off) * s, 112 * s, (70 + off) * s], fill=color)
+        d.rectangle([84 * s, (68 + off) * s, 93 * s, (84 + off) * s], fill=color)
+        d.rectangle([101 * s, (68 + off) * s, 110 * s, (88 + off) * s], fill=color)
+    d.ellipse([32 * s, 54 * s, 52 * s, 74 * s], fill=(150, 98, 26, 255))
+
+
+for left in (1, 2, 3):
+    layer(128, box_draw(3 - left)).save(OUT + "box_%d.png" % left)
+layer(128, weight_draw).save(OUT + "weight.png")
+layer(128, lock_draw).save(OUT + "lock.png")
+layer(128, key_draw).save(OUT + "key.png")

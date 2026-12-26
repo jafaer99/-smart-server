@@ -10,3 +10,6 @@ var destroyed: Dictionary = {}
 var damaged: Array[Vector2i] = []
 ## Cells where a star was collected.
 var stars: Array[Vector2i] = []
+var keys: Array[Vector2i] = []
+## Locks that the last key opened.
+var unlocked: Array[Vector2i] = []

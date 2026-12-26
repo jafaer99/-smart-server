@@ -6,9 +6,11 @@ const SIZE := 8
 const EMPTY := -1
 ## Cell value of an obstacle that fills its cell. _kinds says which one.
 const BLOCKED := 6
+## Cell value of a closed lock: no piece fits there and no line through it is
+## full. All locks open when the last key is collected.
+const LOCKED := 7
 
-## Special cells of Journey levels. BOX, WEIGHT, LOCK and KEY get their rules
-## in Milestone 10.
+## Special cells of Journey levels. A paperweight is never removed.
 enum Kind { NONE, PIN, TAPE, BOX, WEIGHT, LOCK, STAR, KEY }
 ## The same list as letters, for level files.
 const KIND_CODES := ".PTBWLSK"
@@ -114,7 +116,16 @@ func clear_lines(lines: Lines) -> ClearReport:
 			if _kinds[i] == Kind.STAR:
 				report.stars.append(cell)
 				_kinds[i] = Kind.NONE
+			elif _kinds[i] == Kind.KEY:
+				report.keys.append(cell)
+				_kinds[i] = Kind.NONE
 		_cells[i] = EMPTY
+	if not report.keys.is_empty() and _kinds.count(Kind.KEY) == 0:
+		for i in _cells.size():
+			if _cells[i] == LOCKED:
+				_cells[i] = EMPTY
+				_kinds[i] = Kind.NONE
+				report.unlocked.append(Vector2i(i % SIZE, i / SIZE))
 	return report
 
 
@@ -135,11 +146,18 @@ func set_kinds(kinds: PackedInt32Array) -> void:
 		if HITS.has(_kinds[i]) or _kinds[i] == Kind.WEIGHT:
 			_cells[i] = BLOCKED
 			_hits[i] = HITS.get(_kinds[i], 0)
+		elif _kinds[i] == Kind.LOCK:
+			_cells[i] = LOCKED
 
 
 ## Obstacles that a level can ask to remove.
 func obstacles_left() -> int:
 	return _kinds.count(Kind.PIN) + _kinds.count(Kind.TAPE) + _kinds.count(Kind.BOX)
+
+
+func _is_full(cell: Vector2i) -> bool:
+	var value := get_cell(cell)
+	return value != EMPTY and value != LOCKED
 
 
 func _find_lines(extra: Dictionary) -> Lines:
@@ -150,8 +168,8 @@ func _find_lines(extra: Dictionary) -> Lines:
 		for j in SIZE:
 			var in_row := Vector2i(j, i)
 			var in_col := Vector2i(i, j)
-			row_full = row_full and (get_cell(in_row) != EMPTY or extra.has(in_row))
-			col_full = col_full and (get_cell(in_col) != EMPTY or extra.has(in_col))
+			row_full = row_full and (_is_full(in_row) or extra.has(in_row))
+			col_full = col_full and (_is_full(in_col) or extra.has(in_col))
 		if row_full:
 			lines.rows.append(i)
 		if col_full:
@@ -165,13 +183,13 @@ func to_dict() -> Dictionary:
 
 ## Loads a saved board. Returns false and changes nothing if it is not valid.
 func load_dict(data: Dictionary) -> bool:
-	var cells := _int_list(data.get("cells"), EMPTY, BLOCKED)
+	var cells := _int_list(data.get("cells"), EMPTY, LOCKED)
 	var kinds := _int_list(data.get("kinds"), 0, KIND_CODES.length() - 1)
 	var hits := _int_list(data.get("hits"), 0, 3)
 	if cells.is_empty() or kinds.is_empty() or hits.is_empty():
 		return false
 	for i in cells.size():
-		if (cells[i] == BLOCKED) != (HITS.has(kinds[i]) or kinds[i] == Kind.WEIGHT):
+		if (cells[i] == BLOCKED) != (HITS.has(kinds[i]) or kinds[i] == Kind.WEIGHT) or (cells[i] == LOCKED) != (kinds[i] == Kind.LOCK):
 			return false
 	_cells = cells
 	_kinds = kinds

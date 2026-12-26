@@ -8,11 +8,14 @@ var _map: MapView
 var _card: LevelCard
 var _back: Button
 var _stars: Label
+## Only in test builds: opens the next 50 levels.
+var _skip: Button
 
 
 func _ready() -> void:
 	layout_direction = Control.LAYOUT_DIRECTION_LTR
 	Ads.hide_banner()
+	Endless.prepare(Save.journey.highest)
 	_map = MapView.new()
 	_map.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_map.level_tapped.connect(_open_card)
@@ -32,6 +35,11 @@ func _ready() -> void:
 	_stars.draw.connect(func() -> void:
 		StarRow.draw_star(_stars, Vector2(36, _stars.size.y / 2.0), 42.0, StarRow.GOLD))
 	add_child(_stars)
+
+	if OS.is_debug_build():
+		_skip = UiKit.button("TEST_SKIP", Paper.theme.pieces[4], 26)
+		_skip.pressed.connect(_skip_world)
+		add_child(_skip)
 
 	_card = LevelCard.new()
 	_card.play_pressed.connect(_play)
@@ -57,7 +65,17 @@ func _layout() -> void:
 	var top := safe.position.y + 20.0
 	_back.position = Vector2(right - _back.size.x if Save.is_rtl() else left, top)
 	_stars.position = Vector2(left if Save.is_rtl() else right - _stars.size.x, top)
+	if _skip != null:
+		_skip.size = Vector2(300, 64)
+		_skip.position = Vector2(safe.get_center().x - 150.0, safe.end.y - 84.0)
 	_map.center_on(Save.journey.highest)
+
+
+func _skip_world() -> void:
+	for i in Journey.WORLD_SIZE:
+		Save.journey.record_win(Save.journey.highest, 1)
+	Save.write()
+	get_tree().reload_current_scene()
 
 
 func _open_card(level: int) -> void:

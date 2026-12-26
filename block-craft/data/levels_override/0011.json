@@ -1,0 +1,29 @@
+{
+	"board": [
+		"P......P",
+		"........",
+		"........",
+		"........",
+		"........",
+		"........",
+		"........",
+		"P......P"
+	],
+	"difficulty": 0.05,
+	"goals": [
+		{
+			"target": 4,
+			"type": "obstacles"
+		}
+	],
+	"id": 11,
+	"piece_limit": 0,
+	"piece_weights": {},
+	"seed": 7220,
+	"star_pieces": [
+		13,
+		20
+	],
+	"tag": "normal",
+	"world": 1
+}

@@ -21,6 +21,9 @@ extends Resource
 ## Journey: the star is tinted, the obstacles keep their own colors.
 @export var star: Texture2D
 @export var pin: Texture2D
-## Tape with 1 and with 2 clears left.
-@export var tape_1: Texture2D
-@export var tape_2: Texture2D
+## Tape and box by clears left: index 0 = one clear left.
+@export var tape: Array[Texture2D]
+@export var boxes: Array[Texture2D]
+@export var weight: Texture2D
+@export var lock: Texture2D
+@export var key: Texture2D

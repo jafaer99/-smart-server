@@ -41,8 +41,18 @@ static func draw_icon(canvas: CanvasItem, font: Font, type: String, middle: Vect
 		"stars":
 			StarRow.draw_star(canvas, middle, ICON, StarRow.GOLD)
 		"obstacles":
-			var has_pins := level.kinds.has(Board.Kind.PIN)
-			canvas.draw_texture_rect(Paper.theme.pin if has_pins else Paper.theme.tape_2, area, false)
+			# One picture for each kind that the level has.
+			var pictures: Array[Texture2D] = []
+			if level.kinds.has(Board.Kind.PIN):
+				pictures.append(Paper.theme.pin)
+			if level.kinds.has(Board.Kind.TAPE):
+				pictures.append(Paper.theme.tape[1])
+			if level.kinds.has(Board.Kind.BOX):
+				pictures.append(Paper.theme.boxes[2])
+			area.position.x -= (pictures.size() - 1) * ICON * 0.5
+			for picture: Texture2D in pictures:
+				canvas.draw_texture_rect(picture, area, false)
+				area.position.x += ICON
 		"lines":
 			for i in 4:
 				Paper.draw_square(canvas, middle + Vector2((i - 2) * 22.0, -11.0), 22.0, 2)

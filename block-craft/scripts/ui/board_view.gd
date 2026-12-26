@@ -38,30 +38,40 @@ func _draw() -> void:
 	_draw_mat()
 	var filled: Array[Vector2i] = []
 	var obstacles: Array[Vector2i] = []
+	var locks: Array[Vector2i] = []
 	var stars: Array[Vector2i] = []
+	var keys: Array[Vector2i] = []
 	for y in Board.SIZE:
 		for x in Board.SIZE:
 			var cell := Vector2i(x, y)
 			if board.get_cell(cell) == Board.BLOCKED:
 				obstacles.append(cell)
+			elif board.get_cell(cell) == Board.LOCKED:
+				locks.append(cell)
 			elif board.get_cell(cell) != Board.EMPTY:
 				filled.append(cell)
 			if board.kind_at(cell) == Board.Kind.STAR:
 				stars.append(cell)
+			elif board.kind_at(cell) == Board.Kind.KEY:
+				keys.append(cell)
 	for cell: Vector2i in filled + obstacles:
 		Paper.draw_shadow(self, Vector2(cell) * cell_size, cell_size, SHADOW_STRENGTH, Vector2(0, cell_size * 0.05))
 	for cell: Vector2i in filled:
 		Paper.draw_square(self, Vector2(cell) * cell_size, cell_size, board.get_cell(cell))
 	for cell: Vector2i in filled:
 		Paper.draw_pattern(self, Vector2(cell) * cell_size, cell_size, board.get_cell(cell))
-	for cell: Vector2i in obstacles:
+	for cell: Vector2i in obstacles + locks:
 		draw_texture_rect(_obstacle_texture(cell), Rect2(Vector2(cell) * cell_size, Vector2.ONE * cell_size), false)
-	# A star stays visible, smaller, on top of the square that covers it.
+	# A star or key stays visible, smaller, on top of the square that covers it.
 	for cell: Vector2i in stars:
 		var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * cell_size
 		var side := cell_size * (0.8 if board.is_empty_at(cell) else 0.55)
 		StarRow.draw_star(self, middle + Vector2(0, 3), side, Color(0, 0, 0, 0.3))
 		StarRow.draw_star(self, middle, side, StarRow.GOLD)
+	for cell: Vector2i in keys:
+		var side := cell_size * (0.85 if board.is_empty_at(cell) else 0.65)
+		var corner := (Vector2(cell) + Vector2(0.5, 0.5)) * cell_size - Vector2.ONE * side / 2.0
+		draw_texture_rect(Paper.theme.key, Rect2(corner, Vector2.ONE * side), false)
 	if _ghost_piece != null:
 		for offset: Vector2i in _ghost_piece.cells:
 			Paper.draw_square(self, Vector2(_ghost_origin + offset) * cell_size,
@@ -71,8 +81,15 @@ func _draw() -> void:
 
 
 func _obstacle_texture(cell: Vector2i) -> Texture2D:
-	if board.kind_at(cell) == Board.Kind.TAPE:
-		return Paper.theme.tape_2 if board.hits_left(cell) > 1 else Paper.theme.tape_1
+	match board.kind_at(cell):
+		Board.Kind.TAPE:
+			return Paper.theme.tape[board.hits_left(cell) - 1]
+		Board.Kind.BOX:
+			return Paper.theme.boxes[board.hits_left(cell) - 1]
+		Board.Kind.WEIGHT:
+			return Paper.theme.weight
+		Board.Kind.LOCK:
+			return Paper.theme.lock
 	return Paper.theme.pin
 
 

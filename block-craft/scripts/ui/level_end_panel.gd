@@ -28,8 +28,8 @@ func open_won(level: int, stars: int, pieces_used: int) -> void:
 	row.pop_in(stars)
 
 
-func open_failed(level: int, can_help: bool) -> void:
-	var column := _start("NO_MORE_MOVES", level)
+func open_failed(level: int, can_help: bool, out_of_pieces: bool) -> void:
+	var column := _start("OUT_OF_PIECES" if out_of_pieces else "NO_MORE_MOVES", level)
 	if can_help:
 		_add_button(column, "HELP_PIECES", 1, help_pressed)
 	_add_button(column, "RETRY", 2, retry_pressed)

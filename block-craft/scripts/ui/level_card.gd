@@ -5,12 +5,17 @@ extends Control
 signal play_pressed(level: int)
 
 var _shade: Control
+## The endless level this card waits for, or 0.
+var _waiting_for: int = 0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
+	Endless.level_ready.connect(func(id: int) -> void:
+		if visible and id == _waiting_for:
+			open(id, false))
 
 
 func open(id: int, has_run: bool) -> void:
@@ -26,13 +31,20 @@ func open(id: int, has_run: bool) -> void:
 	if tag != "normal":
 		_add_label(column, "TAG_" + tag, 34, Paper.theme.pieces[0 if tag == "hard" else 4])
 	var level := LevelSource.load_level(id)
+	_waiting_for = 0
 	if level == null:
+		# An endless level that is still being made. Opens again when ready.
 		_add_label(column, "LEVEL_SOON", 34, Paper.theme.card_text)
+		_waiting_for = id
+		Endless.prepare(id)
 	else:
 		column.add_child(StarRow.new(Save.journey.stars_of(id), 64))
 		for goal: Dictionary in level.goals:
 			column.add_child(GoalRow.new(goal, level))
-		for hint: Array in [[Board.Kind.TAPE, "HINT_TAPE"], [Board.Kind.PIN, "HINT_PIN"], [Board.Kind.STAR, "HINT_STAR"]]:
+		if level.piece_limit > 0:
+			_add_label(column, tr("PIECE_LIMIT") % level.piece_limit, 34, Paper.theme.pieces[0].darkened(0.15))
+		for hint: Array in [[Board.Kind.KEY, "HINT_KEY"], [Board.Kind.WEIGHT, "HINT_WEIGHT"],
+				[Board.Kind.BOX, "HINT_BOX"], [Board.Kind.TAPE, "HINT_TAPE"], [Board.Kind.PIN, "HINT_PIN"], [Board.Kind.STAR, "HINT_STAR"]]:
 			if level.kinds.has(hint[0]):
 				var text := _add_label(column, hint[1], 26, Color(Paper.theme.card_text, 0.7))
 				text.custom_minimum_size.x = 480

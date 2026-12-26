@@ -1,0 +1,33 @@
+{
+	"board": [
+		"P......P",
+		"........",
+		"..P..P..",
+		"...P....",
+		"....P...",
+		"..P..P..",
+		"........",
+		"P......P"
+	],
+	"difficulty": 0.25,
+	"goals": [
+		{
+			"target": 10,
+			"type": "obstacles"
+		},
+		{
+			"target": 300,
+			"type": "score"
+		}
+	],
+	"id": 20,
+	"piece_limit": 0,
+	"piece_weights": {},
+	"seed": 7403,
+	"star_pieces": [
+		25,
+		38
+	],
+	"tag": "hard",
+	"world": 1
+}

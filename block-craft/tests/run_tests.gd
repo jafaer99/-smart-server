@@ -21,6 +21,8 @@ func _initialize() -> void:
 	_test_saving()
 	_test_daily_logic()
 	_test_journey_logic()
+	_test_generated_levels()
+	await _test_endless()
 	await _test_dragging()
 	await _test_resume()
 	await _test_effects_and_menu()
@@ -596,15 +598,101 @@ func _test_journey_logic() -> void:
 	check(same.stars == "31" and same.highest == 3 and same.total_stars() == 4, "journey progress survives saving")
 	check(Journey.world_of(50) == 1 and Journey.world_of(51) == 2 and Journey.tag_of(50) == "super_hard" and Journey.tag_of(20) == "hard" and Journey.tag_of(7) == "normal", "worlds and tags")
 	check(Journey.world_name(24, "en")["season"] == 1 and Journey.world_name(25, "ar")["season"] == 2 and Journey.world_name(25, "ar")["name"] == Journey.world_name(1, "ar")["name"], "names repeat with a season")
-	for id in range(1, 21):
-		var sample := LevelSource.load_level(id)
-		check(sample != null and sample.id == id, "sample level %d loads" % id)
-	check(LevelSource.load_level(21) == null and LevelSource.load_level(0) == null, "no level after the last")
+	check(LevelSource.load_level(0) == null, "there is no level 0")
+
+
+func _test_generated_levels() -> void:
+	# Key and locks: the lock is no filled cell, and opens with the last key.
+	var level := _level({0: "K.......", 1: ".L......"}, [{"type": "lines", "target": 5}])
+	var run := GameState.new(level.run_seed, 0, level)
+	var one := Piece.from_rows(["X"], 0)
+	check(not run.board.can_place(one, Vector2i(1, 1)), "no piece fits on a lock")
+	for x in Board.SIZE:
+		if x != 1:
+			run.board.place(one, Vector2i(x, 1))
+	check(run.board.full_lines().count() == 0, "a row with a lock is not full")
+	var result := _finish_row(run, 0)
+	check(result.keys == [Vector2i(0, 0)] and result.unlocked == [Vector2i(1, 1)] and run.board.can_place(one, Vector2i(1, 1)), "the key opens the lock")
+
+	level = _level({0: "W......B"}, [{"type": "obstacles", "target": 1}])
+	run = GameState.new(level.run_seed, 0, level)
+	for i in 2:
+		for x in range(1, 7):
+			run.board.place(one, Vector2i(x, 0))
+		run.board.clear_lines(run.board.full_lines())
+	check(run.board.hits_left(Vector2i(7, 0)) == 1 and not run.board.is_empty_at(Vector2i(0, 0)), "a box needs three clears, a paperweight stays")
+
+	level = _level({}, [{"type": "score", "target": 100000}])
+	level.piece_limit = 4
+	run = GameState.new(level.run_seed, 0, level)
+	var random := RandomNumberGenerator.new()
+	while not run.is_over:
+		var move := _random_move(run, random)
+		run.play(move[0], move[1])
+	check(run.pieces_used == 4 and run.pieces_left() == 0, "the piece limit ends the level")
+	run.help()
+	check(run.pieces_left() == 3 and not run.is_over, "help adds 3 pieces to the limit")
+
+	# The generator.
+	for n: int in [30, 260, 700, 1500]:
+		var a := JSON.stringify(LevelGenerator.generate(n, 3, 0.6).to_dict())
+		check(a == JSON.stringify(LevelGenerator.generate(n, 3, 0.6).to_dict()), "level %d is always the same" % n)
+	var built := JSON.stringify(LevelBuilder.build(1300, 5, 10).level.to_dict())
+	check(built == JSON.stringify(LevelBuilder.build(1300, 5, 10).level.to_dict()), "building a level is repeatable")
+	check(LevelGenerator.difficulty(40) > LevelGenerator.difficulty(39) and LevelGenerator.difficulty(41) < LevelGenerator.difficulty(39), "hard levels, then a rest")
+	var lowest := 1.0
+	var highest := 0.0
+	for n in range(1201, 1601):
+		if Journey.tag_of(n) == "normal" and n % 10 > 2:
+			lowest = minf(lowest, LevelGenerator.difficulty(n))
+			highest = maxf(highest, LevelGenerator.difficulty(n))
+	check(absf(lowest - 0.55) < 0.02 and absf(highest - 0.9) < 0.02, "endless levels swing between 0.55 and 0.9")
+
+	# The pack. tools/build_levels.gd "check" replays all of it.
+	check(LevelSource.pack_size() == 1200, "the pack has 1200 levels")
+	var all_valid := true
+	var early := ""
+	for n in range(1, LevelSource.pack_size() + 1):
+		var ready := LevelSource.load_level(n)
+		all_valid = all_valid and ready != null and ready.id == n
+		for pair: Array in [["pin", Board.Kind.PIN], ["star", Board.Kind.STAR], ["tape", Board.Kind.TAPE], ["box", Board.Kind.BOX], ["weight", Board.Kind.WEIGHT], ["lock", Board.Kind.LOCK]]:
+			if ready.kinds.has(pair[1]) and n < LevelGenerator.UNLOCKS[pair[0]]:
+				early += " %d" % n
+		if ready.piece_limit > 0 and (n < 301 or ready.star_pieces[1] > ready.piece_limit):
+			early += " %d" % n
+	check(all_valid, "every level loads")
+	check(early == "", "nothing appears before it unlocks:" + early)
+	for n in range(1, 1201, 29):
+		var data := LevelSource.pack_data(n)
+		check(SolverBot.new().play_level(Level.from_dict(data), int(data["bot"][0]), LevelBuilder.MAX_PIECES) > 0, "the bot wins level %d" % n)
+	for n in range(1, 21):
+		var won := false
+		for run_seed in 5:
+			won = won or SolverBot.new().play_level(LevelSource.load_level(n), run_seed, LevelBuilder.MAX_PIECES) > 0
+		check(won, "the bot wins hand-made level %d" % n)
+
+
+func _test_endless() -> void:
+	var endless: Node = root.get_node("Endless")
+	var path := "user://test_endless.jsonl"
+	DirAccess.remove_absolute(path)
+	endless.open(path)
+	check(LevelSource.load_level(1201) == null, "level 1201 is not in the pack")
+	endless.prepare(1201)
+	var waited := 0
+	while not LevelSource.endless.has(1204) and waited < 200:
+		await create_timer(0.05).timeout
+		waited += 1
+	check(LevelSource.load_level(1201) != null and LevelSource.load_level(1204) != null, "levels 1201 to 1204 are made in the background")
+	var before: String = LevelSource.endless[1201]
+	endless.open(path)
+	check(LevelSource.endless.size() == 4 and LevelSource.endless[1201] == before, "and stored for ever")
 
 
 ## Saves store only the level number, so point the run at a level that exists.
 func _with_sample_id(run: GameState) -> GameState:
 	run.level.id = 1
+	run.dealer.run_seed = LevelSource.load_level(1).run_seed
 	return run
 
 
@@ -627,12 +715,16 @@ func _test_journey_screens() -> void:
 	shown = map.visible_levels()
 	check(shown.x > 2980 and shown.x < 3001 and shown.y > 3001 and shown.y - shown.x < 16, "level 3001 costs no more")
 	save.journey = Journey.new()
+	current_scene._skip_world()
+	await create_timer(0.1).timeout
+	check(save.journey.highest == 51, "the test button opens a world")
+	save.journey = Journey.new()
 
 	current_scene._play(1)
 	await create_timer(0.1).timeout
 	var game: Control = current_scene
 	check(game.name == "Game" and game.state.level.id == 1 and not save.journey_run.is_empty(), "level 1 starts")
-	game.state.scoring.score = 119
+	game.state.scoring.score = game.state.level.goals[0]["target"] - 1
 	var spot := _finger_for(game, game.state.tray[0], Vector2i(0, 0))
 	_touch(0, game._slot_rect(0).get_center(), true)
 	_drag(0, spot)

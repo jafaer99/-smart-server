@@ -44,6 +44,7 @@ var _over_panel: Control
 ## Journey only.
 var _end_panel: LevelEndPanel
 var _goals: GoalsView
+var _left_label: Label
 var _over_score: Label
 var _over_best: Label
 var _best_label: Label
@@ -94,6 +95,9 @@ func _ready() -> void:
 	_goals.visible = _is_journey
 	_score_label.visible = not _is_journey
 	add_child(_goals)
+	_left_label = UiKit.label("", 30)
+	_left_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_left_label)
 	_chain_view = ChainView.new()
 	add_child(_chain_view)
 
@@ -251,6 +255,15 @@ func _update_best() -> bool:
 	return just_beaten
 
 
+## Only levels with a piece limit show this. It turns red near the end.
+func _show_pieces_left() -> void:
+	var left := state.pieces_left()
+	_left_label.visible = left >= 0
+	_left_label.text = tr("PIECES_LEFT") % left
+	var color := Paper.theme.pieces[0].darkened(0.2) if left <= 5 else Paper.theme.text
+	_left_label.add_theme_color_override("font_color", color)
+
+
 func _show_best() -> void:
 	if _is_journey:
 		_best_label.text = tr("LEVEL") % state.level.id
@@ -270,6 +283,7 @@ func start_state(new_state: GameState) -> void:
 	_over_panel.hide()
 	_end_panel.hide()
 	_goals.state = state
+	_show_pieces_left()
 	_goals.queue_redraw()
 	_board_view.board = state.board
 	_effects.clear_all()
@@ -300,6 +314,8 @@ func _play_move_effects(result: MoveResult, landed: Vector2) -> void:
 	var flying := result.cleared.duplicate()
 	for cell: Vector2i in result.obstacles:
 		flying[cell] = 0
+	for cell: Vector2i in result.unlocked:
+		flying[cell] = 1
 	for cell: Vector2i in result.stars:
 		_fly_star(cell)
 	_effects.play_clear(flying, _board_view.position, _board_view.cell_size, landed)
@@ -369,6 +385,7 @@ func _play_next_level() -> void:
 func _finish_level() -> void:
 	var earned := state.level.stars_for(state.pieces_used)
 	Save.journey.record_win(state.level.id, earned)
+	Endless.prepare(Save.journey.highest)
 	_over_tween = create_tween()
 	_over_tween.tween_interval(GAME_OVER_DELAY)
 	_over_tween.tween_callback(func() -> void:
@@ -382,7 +399,7 @@ func _show_game_over() -> void:
 		_over_tween = create_tween()
 		_over_tween.tween_interval(GAME_OVER_DELAY)
 		_over_tween.tween_callback(func() -> void:
-			_end_panel.open_failed(state.level.id, not state.was_helped)
+			_end_panel.open_failed(state.level.id, not state.was_helped, state.pieces_left() == 0)
 			Feedback.game_over())
 		return
 	_over_score.text = str(state.scoring.score)
@@ -414,6 +431,8 @@ func _layout() -> void:
 
 	var tray_top := _board_view.position.y + side + 20.0
 	_tray_rect = Rect2(_board_view.position.x, tray_top, side, safe.end.y - tray_top)
+	_left_label.size = Vector2(side, 40)
+	_left_label.position = Vector2(_board_view.position.x, tray_top - 6.0)
 	var top := safe.position.y + HEADER_TOP
 	_best_label.size = Vector2(safe.size.x - 440.0, 34)
 	_best_label.position = Vector2(safe.position.x + 220.0, top - 6.0)
@@ -549,6 +568,7 @@ func _drop() -> void:
 		_show_best()
 	elif _is_journey:
 		_goals.queue_redraw()
+		_show_pieces_left()
 		if state.is_won:
 			_finish_level()
 	elif _update_best():
