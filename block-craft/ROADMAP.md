@@ -21,10 +21,16 @@
 Requested by the owner: help and hints through rewarded ads.
 
 - **Hint** (new): highlights a good spot for one tray piece. The spot comes
-  from the solver bot (milestone 9). First hint of a run is free, then one
-  rewarded ad per hint.
-- **Boosters** (Rotate, Swap, Scissors): paid with Buttons, or with a rewarded
-  ad when the player has none.
+  from the solver bot (milestone 9).
+- **Boosters** (Rotate, Swap, Scissors): bought with Buttons or earned with
+  rewarded ads.
+- **Saved balance**: hints and each booster have their own counter. A new
+  player starts with 3 hints. The balance is kept between runs and app
+  restarts.
+- **Stocking up**: each rewarded ad adds 1 of the item the player picked. The
+  player can watch several ads in a row and save the items for later, even
+  while the balance is not empty. The item is never used automatically.
+- Starting amounts and the reward per ad live in a config file.
 - Built in milestone 11 with fake ads, connected to AdMob in milestone 12.
 - Always optional: the player taps a button first. Not available in Daily
   Challenge, so it stays equal for everyone.
