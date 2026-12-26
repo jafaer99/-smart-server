@@ -4,5 +4,8 @@ extends RefCounted
 
 const CLASSIC := "classic"
 const DAILY := "daily"
+const JOURNEY := "journey"
 
 static var mode: String = CLASSIC
+## The Journey level to play.
+static var level: int = 1

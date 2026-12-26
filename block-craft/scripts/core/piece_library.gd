@@ -15,6 +15,8 @@ class Entry:
 	var weight_start: float
 	var weight_late: float
 	var is_small: bool
+	## Number of orientations in the family.
+	var family_size: int
 
 	func weight(progress: float) -> float:
 		return lerpf(weight_start, weight_late, progress)
@@ -61,5 +63,6 @@ static func _load() -> void:
 			entry.piece.id = entry.id
 			entry.weight_start = float(family["weight_start"]) / shapes.size()
 			entry.weight_late = float(family["weight_late"]) / shapes.size()
+			entry.family_size = shapes.size()
 			entry.is_small = small.has(entry.family)
 			_entries.append(entry)

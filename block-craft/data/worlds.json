@@ -1,0 +1,142 @@
+{
+	"names": [
+		{
+			"en": "Origami Garden",
+			"ar": "حديقة الأوريغامي"
+		},
+		{
+			"en": "Paper Harbor",
+			"ar": "ميناء الورق"
+		},
+		{
+			"en": "Cardboard Canyon",
+			"ar": "وادي الكرتون"
+		},
+		{
+			"en": "Ribbon River",
+			"ar": "نهر الأشرطة"
+		},
+		{
+			"en": "Lantern Lane",
+			"ar": "درب الفوانيس"
+		},
+		{
+			"en": "Stamp Village",
+			"ar": "قرية الطوابع"
+		},
+		{
+			"en": "Confetti Fields",
+			"ar": "حقول القصاصات"
+		},
+		{
+			"en": "Envelope Bay",
+			"ar": "خليج الظروف"
+		},
+		{
+			"en": "Kite Hills",
+			"ar": "تلال الطائرات"
+		},
+		{
+			"en": "Scissor Peaks",
+			"ar": "قمم المقص"
+		},
+		{
+			"en": "Notebook Forest",
+			"ar": "غابة الدفاتر"
+		},
+		{
+			"en": "Pinwheel Plains",
+			"ar": "سهول المراوح"
+		},
+		{
+			"en": "Crepe Coast",
+			"ar": "ساحل الكريب"
+		},
+		{
+			"en": "Postcard Island",
+			"ar": "جزيرة البطاقات"
+		},
+		{
+			"en": "Bookmark Bridge",
+			"ar": "جسر الفواصل"
+		},
+		{
+			"en": "Collage City",
+			"ar": "مدينة الكولاج"
+		},
+		{
+			"en": "Tissue Clouds",
+			"ar": "غيوم المناديل"
+		},
+		{
+			"en": "Mosaic Market",
+			"ar": "سوق الفسيفساء"
+		},
+		{
+			"en": "Papyrus Oasis",
+			"ar": "واحة البردي"
+		},
+		{
+			"en": "Snowflake Valley",
+			"ar": "وادي الثلج الورقي"
+		},
+		{
+			"en": "Quilling Caves",
+			"ar": "كهوف اللفائف"
+		},
+		{
+			"en": "Blueprint Bay",
+			"ar": "مرفأ المخططات"
+		},
+		{
+			"en": "Paper Moon",
+			"ar": "القمر الورقي"
+		},
+		{
+			"en": "Folded Stars",
+			"ar": "النجوم المطوية"
+		}
+	],
+	"palettes": [
+		{
+			"background": "#DDBF94",
+			"board": "#CBA673",
+			"accent": "#2F9C95"
+		},
+		{
+			"background": "#BFD5DC",
+			"board": "#9DBBC6",
+			"accent": "#3F7FB5"
+		},
+		{
+			"background": "#E3BFA4",
+			"board": "#CF9F7F",
+			"accent": "#C4553F"
+		},
+		{
+			"background": "#C9D8B4",
+			"board": "#A9BF8E",
+			"accent": "#5E9441"
+		},
+		{
+			"background": "#E8D2A0",
+			"board": "#D6B676",
+			"accent": "#C98A1B"
+		},
+		{
+			"background": "#D9C6DD",
+			"board": "#BFA5C6",
+			"accent": "#8E5BA8"
+		},
+		{
+			"background": "#EBC9CB",
+			"board": "#D6A4A8",
+			"accent": "#C9566B"
+		},
+		{
+			"background": "#C8CBD8",
+			"board": "#A6ABC0",
+			"accent": "#56639C"
+		}
+	]
+}

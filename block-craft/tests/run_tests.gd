@@ -20,10 +20,12 @@ func _initialize() -> void:
 	_test_run()
 	_test_saving()
 	_test_daily_logic()
+	_test_journey_logic()
 	await _test_dragging()
 	await _test_resume()
 	await _test_effects_and_menu()
 	await _test_daily_screens()
+	await _test_journey_screens()
 	# Stop the music, or the engine reports it as a leak when quitting.
 	root.get_node("Save").music_on = false
 	root.get_node("Feedback").refresh_music()
@@ -90,7 +92,7 @@ func _test_lines() -> void:
 	check(preview.rows == [2] and preview.cols == [5], "preview finds the row and the column")
 	check(board.is_empty_at(Vector2i(5, 2)), "preview changes nothing")
 	board.place(single, Vector2i(5, 2))
-	check(board.clear_lines(board.full_lines()).size() == 15, "crossing cell is counted once")
+	check(board.clear_lines(board.full_lines()).removed.size() == 15, "crossing cell is counted once")
 	check(board.is_empty_at(Vector2i(0, 2)) and board.is_empty_at(Vector2i(5, 7)), "both lines are empty")
 	check(not board.is_empty_at(Vector2i(0, 7)), "other cells stay")
 
@@ -326,7 +328,7 @@ func _test_saving() -> void:
 	check(same, "a run survives saving after every move")
 
 	var good := GameState.new(1).to_dict()
-	for broken: Dictionary in [{}, {"board": []}, {"tray": [null]}, {"tray": [{"id": "nope"}, null, null]}, {"score": "x"}]:
+	for broken: Dictionary in [{}, {"board": {}}, {"tray": [null]}, {"tray": [{"id": "nope"}, null, null]}, {"score": "x"}]:
 		var data: Dictionary = {} if broken.is_empty() else good.merged(broken, true)
 		check(GameState.from_dict(data) == null, "damaged run is refused: %s" % broken)
 
@@ -537,6 +539,118 @@ func _test_daily_logic() -> void:
 				if not move.is_empty():
 					pair[0].play(move[0], move[1])
 	check(compared > 60 and different <= compared / 20, "daily pieces are the same for everyone (%d of %d differ)" % [different, compared])
+
+
+func _level(rows: Dictionary, goals: Array) -> Level:
+	var board: Array[String] = []
+	for y in Board.SIZE:
+		board.append(rows.get(y, "........"))
+	return Level.from_dict({"id": 7, "seed": 5, "board": board, "goals": goals, "star_pieces": [6, 9]})
+
+
+## Fills a row by hand except its last cell, then plays one square there.
+func _finish_row(run: GameState, y: int) -> MoveResult:
+	var one := Piece.from_rows(["X"], 0)
+	for x in Board.SIZE - 1:
+		if run.board.is_empty_at(Vector2i(x, y)):
+			run.board.place(one, Vector2i(x, y))
+	run.tray[0] = one
+	return run.play(0, Vector2i(Board.SIZE - 1, y))
+
+
+func _test_journey_logic() -> void:
+	check(_level({}, []) == null and _level({0: "?......."}, [{"type": "score", "target": 5}]) == null, "bad level data is refused")
+	var level := _level({0: "P..S....", 1: "T......."}, [{"type": "obstacles", "target": 2}, {"type": "stars", "target": 1}])
+	check(JSON.stringify(Level.from_dict(JSON.parse_string(JSON.stringify(level.to_dict()))).to_dict()) == JSON.stringify(level.to_dict()), "level survives its file format")
+
+	var run := GameState.new(level.run_seed, 0, level)
+	check(not run.board.is_empty_at(Vector2i(0, 0)) and run.board.is_empty_at(Vector2i(3, 0)), "a pin fills its cell, a star does not")
+	var result := _finish_row(run, 0)
+	check(result.obstacles == [Vector2i(0, 0)] and result.stars == [Vector2i(3, 0)], "one clear removes a pin and collects a star")
+	check(run.goal_progress(0) == 1 and run.goal_progress(1) == 1 and not run.is_won, "goals count up")
+	result = _finish_row(run, 1)
+	check(result.obstacles.is_empty() and run.board.hits_left(Vector2i(0, 1)) == 1 and not run.board.is_empty_at(Vector2i(0, 1)), "tape survives the first clear")
+	var copy := GameState.from_dict(JSON.parse_string(JSON.stringify(_with_sample_id(run).to_dict())))
+	check(copy != null and copy.board.hits_left(Vector2i(0, 1)) == 1 and copy.stars_collected == 1 and copy.pieces_used == 2, "a level in progress survives saving")
+	result = _finish_row(run, 1)
+	check(result.obstacles == [Vector2i(0, 1)] and run.is_won and run.is_over, "the second clear removes tape and wins")
+	check(level.stars_for(6) == 3 and level.stars_for(9) == 2 and level.stars_for(10) == 1, "fewer pieces, more stars")
+
+	run = GameState.new(1, 0, _level({}, [{"type": "score", "target": 100000}]))
+	var random := RandomNumberGenerator.new()
+	random.seed = 4
+	while not run.is_over:
+		var move := _random_move(run, random)
+		run.play(move[0], move[1])
+	run.help()
+	check(not run.is_won and not run.is_over and run.was_helped and run.tray.count(null) == 0, "help brings 3 pieces that fit")
+
+	var journey := Journey.new()
+	journey.record_win(1, 2)
+	journey.record_win(1, 1)
+	journey.record_win(3, 3)
+	check(journey.highest == 2 and journey.stars == "2", "only open levels count, best stars stay")
+	journey.record_win(1, 3)
+	journey.record_win(2, 1)
+	var same := Journey.from_dict(JSON.parse_string(JSON.stringify(journey.to_dict())))
+	check(same.stars == "31" and same.highest == 3 and same.total_stars() == 4, "journey progress survives saving")
+	check(Journey.world_of(50) == 1 and Journey.world_of(51) == 2 and Journey.tag_of(50) == "super_hard" and Journey.tag_of(20) == "hard" and Journey.tag_of(7) == "normal", "worlds and tags")
+	check(Journey.world_name(24, "en")["season"] == 1 and Journey.world_name(25, "ar")["season"] == 2 and Journey.world_name(25, "ar")["name"] == Journey.world_name(1, "ar")["name"], "names repeat with a season")
+	for id in range(1, 21):
+		var sample := LevelSource.load_level(id)
+		check(sample != null and sample.id == id, "sample level %d loads" % id)
+	check(LevelSource.load_level(21) == null and LevelSource.load_level(0) == null, "no level after the last")
+
+
+## Saves store only the level number, so point the run at a level that exists.
+func _with_sample_id(run: GameState) -> GameState:
+	run.level.id = 1
+	return run
+
+
+func _test_journey_screens() -> void:
+	var save: Node = root.get_node("Save")
+	save.journey = Journey.new()
+	save.journey_run = {}
+	change_scene_to_file("res://scenes/journey.tscn")
+	await create_timer(0.1).timeout
+	var map: Control = current_scene._map
+	var shown: Vector2i = map.visible_levels()
+	check(shown.x == 1 and shown.y < 15, "the map draws only levels near the screen")
+	map._tap(map.node_position(2))
+	check(not current_scene._card.visible, "a locked level can't be opened")
+	map._tap(map.node_position(1))
+	check(current_scene._card.visible, "an open level shows its card")
+	save.journey.stars = "3".repeat(3000)
+	save.journey.highest = 3001
+	map.center_on(3001)
+	shown = map.visible_levels()
+	check(shown.x > 2980 and shown.x < 3001 and shown.y > 3001 and shown.y - shown.x < 16, "level 3001 costs no more")
+	save.journey = Journey.new()
+
+	current_scene._play(1)
+	await create_timer(0.1).timeout
+	var game: Control = current_scene
+	check(game.name == "Game" and game.state.level.id == 1 and not save.journey_run.is_empty(), "level 1 starts")
+	game.state.scoring.score = 119
+	var spot := _finger_for(game, game.state.tray[0], Vector2i(0, 0))
+	_touch(0, game._slot_rect(0).get_center(), true)
+	_drag(0, spot)
+	_touch(0, spot, false)
+	check(game.state.is_won and save.journey.highest == 2 and save.journey.stars == "3" and save.journey_run.is_empty(), "reaching the goal wins and opens level 2")
+	await create_timer(0.8).timeout
+	check(game._end_panel.visible, "the win panel is shown")
+	game._play_next_level()
+	check(game.state.level.id == 2 and not game._end_panel.visible, "next level starts")
+
+	game.state.is_over = true
+	game._show_game_over()
+	await create_timer(0.8).timeout
+	check(game._end_panel.visible, "the fail panel is shown")
+	game._help_after_ad()
+	await create_timer(2.2).timeout
+	check(game.state.was_helped and not game.state.is_over and not game._end_panel.visible, "help after the ad goes on with the level")
+	Session.mode = Session.CLASSIC
 
 
 func _test_daily_screens() -> void:

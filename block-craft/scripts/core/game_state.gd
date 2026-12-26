@@ -14,11 +14,25 @@ var dealer: Dealer
 ## 0 in Classic; the date, like 20261225, in the Daily Challenge.
 var day: int = 0
 
+## Journey only; null in the other modes.
+var level: Level = null
+var is_won: bool = false
+var pieces_used: int = 0
+var lines_cleared: int = 0
+var stars_collected: int = 0
+var best_chain: int = 0
+## The "+3 small pieces" help can be used once per attempt.
+var was_helped: bool = false
 
-func _init(run_seed: int, daily_day: int = 0) -> void:
+
+func _init(run_seed: int, daily_day: int = 0, journey_level: Level = null) -> void:
 	day = daily_day
+	level = journey_level
 	dealer = Dealer.new(run_seed)
 	dealer.mercy_on = day == 0
+	if level != null:
+		board.set_kinds(level.kinds)
+		dealer.family_weights = level.piece_weights
 	_deal()
 
 
@@ -31,16 +45,55 @@ func play(slot: int, origin: Vector2i) -> MoveResult:
 	tray[slot] = null
 	var result := MoveResult.new()
 	result.lines = board.full_lines()
-	for cell: Vector2i in result.lines.cells():
-		result.cleared[cell] = board.get_cell(cell)
-	board.clear_lines(result.lines)
+	var report := board.clear_lines(result.lines)
+	result.cleared = report.removed
+	result.obstacles.assign(report.destroyed.keys())
+	result.stars = report.stars
 	result.board_empty = result.lines.count() > 0 and board.is_empty()
 	scoring.apply(result, piece.cells.size())
+	if level != null and _update_goals(result):
+		return result
 	if tray.count(null) == TRAY_SIZE:
 		_deal()
 		result.dealt = true
 	refresh_game_over()
 	return result
+
+
+## Counts the move toward the goals. Returns true if the level is now won.
+func _update_goals(result: MoveResult) -> bool:
+	pieces_used += 1
+	lines_cleared += result.lines.count()
+	stars_collected += result.stars.size()
+	best_chain = maxi(best_chain, scoring.chain)
+	for i in level.goals.size():
+		if goal_progress(i) < level.goals[i]["target"]:
+			return false
+	is_won = true
+	is_over = true
+	return true
+
+
+func goal_progress(index: int) -> int:
+	var target: int = level.goals[index]["target"]
+	match level.goals[index]["type"]:
+		"score":
+			return mini(scoring.score, target)
+		"lines":
+			return mini(lines_cleared, target)
+		"stars":
+			return mini(stars_collected, target)
+		"obstacles":
+			return clampi(target - board.obstacles_left(), 0, target)
+		_:
+			return mini(best_chain, target)
+
+
+## After a failed level: 3 small pieces to go on with.
+func help() -> void:
+	was_helped = true
+	tray = dealer.deal_small(board, _progress())
+	refresh_game_over()
 
 
 func fits(slot: int) -> bool:
@@ -55,11 +108,17 @@ func refresh_game_over() -> void:
 
 
 func _deal() -> void:
-	var progress := PieceLibrary.progress_for(scoring.score)
+	tray = dealer.deal(board, _progress())
+
+
+## How far the piece weights have moved from "start" to "late".
+func _progress() -> float:
+	if level != null:
+		return level.difficulty
 	if day > 0:
 		# By tray number, not by score: the same pieces for every player.
-		progress = minf(1.0, float(dealer.trays_dealt) / Daily.trays_to_late())
-	tray = dealer.deal(board, progress)
+		return minf(1.0, float(dealer.trays_dealt) / Daily.trays_to_late())
+	return PieceLibrary.progress_for(scoring.score)
 
 
 # --- Saving ----------------------------------------------------------------
@@ -73,11 +132,17 @@ func to_dict() -> Dictionary:
 		"day": day,
 		"seed": dealer.run_seed,
 		"trays_dealt": dealer.trays_dealt,
-		"board": Array(board.to_array()),
+		"level": 0 if level == null else level.id,
+		"board": board.to_dict(),
 		"tray": pieces,
 		"score": scoring.score,
 		"chain": scoring.chain,
 		"misses": scoring.misses,
+		"pieces_used": pieces_used,
+		"lines_cleared": lines_cleared,
+		"stars_collected": stars_collected,
+		"best_chain": best_chain,
+		"was_helped": was_helped,
 	}
 
 
@@ -86,11 +151,14 @@ static func from_dict(data: Dictionary) -> GameState:
 	for key: String in ["seed", "trays_dealt", "score", "chain", "misses"]:
 		if not (data.get(key) is float or data.get(key) is int):
 			return null
-	if not data.get("board") is Array or not data.get("tray") is Array or data["tray"].size() != TRAY_SIZE:
+	if not data.get("board") is Dictionary or not data.get("tray") is Array or data["tray"].size() != TRAY_SIZE:
 		return null
-	var saved_day: Variant = data.get("day", 0)
-	var run := GameState.new(int(data["seed"]), int(saved_day) if saved_day is float or saved_day is int else 0)
-	if not run.board.load_array(data["board"], Dealer.COLOR_COUNT):
+	var level_id := _whole(data, "level")
+	var saved_level: Level = LevelSource.load_level(level_id) if level_id > 0 else null
+	if level_id > 0 and saved_level == null:
+		return null
+	var run := GameState.new(int(data["seed"]), _whole(data, "day"), saved_level)
+	if not run.board.load_dict(data["board"]):
 		return null
 	for slot in TRAY_SIZE:
 		var saved: Variant = data["tray"][slot]
@@ -104,5 +172,15 @@ static func from_dict(data: Dictionary) -> GameState:
 	run.scoring.score = maxi(0, int(data["score"]))
 	run.scoring.chain = clampi(int(data["chain"]), 0, Scoring.MAX_CHAIN)
 	run.scoring.misses = clampi(int(data["misses"]), 0, Scoring.CHAIN_MISSES - 1)
+	run.pieces_used = _whole(data, "pieces_used")
+	run.lines_cleared = _whole(data, "lines_cleared")
+	run.stars_collected = _whole(data, "stars_collected")
+	run.best_chain = _whole(data, "best_chain")
+	run.was_helped = data.get("was_helped") == true
 	run.refresh_game_over()
 	return null if run.is_over else run
+
+
+static func _whole(data: Dictionary, key: String) -> int:
+	var value: Variant = data.get(key)
+	return maxi(0, int(value)) if value is float or value is int else 0

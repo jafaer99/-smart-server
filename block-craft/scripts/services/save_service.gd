@@ -11,6 +11,9 @@ var classic_run: Dictionary = {}
 var daily := Daily.new()
 ## Today's unfinished Daily run, or empty.
 var daily_run: Dictionary = {}
+var journey := Journey.new()
+## The unfinished Journey level, or empty.
+var journey_run: Dictionary = {}
 var music_on: bool = true
 var sound_on: bool = true
 var vibration_on: bool = true
@@ -37,6 +40,8 @@ func open(path: String) -> void:
 	classic_run = data["classic_run"] if data.get("classic_run") is Dictionary else {}
 	daily = Daily.from_dict(data["daily"] if data.get("daily") is Dictionary else {})
 	daily_run = data["daily_run"] if data.get("daily_run") is Dictionary else {}
+	journey = Journey.from_dict(data["journey"] if data.get("journey") is Dictionary else {})
+	journey_run = data["journey_run"] if data.get("journey_run") is Dictionary else {}
 	music_on = _flag(data, "music_on", true)
 	sound_on = _flag(data, "sound_on", true)
 	vibration_on = _flag(data, "vibration_on", true)
@@ -58,6 +63,8 @@ func write() -> void:
 		"classic_run": classic_run,
 		"daily": daily.to_dict(),
 		"daily_run": daily_run,
+		"journey": journey.to_dict(),
+		"journey_run": journey_run,
 		"music_on": music_on,
 		"sound_on": sound_on,
 		"vibration_on": vibration_on,

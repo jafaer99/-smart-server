@@ -1,8 +1,9 @@
 extends Control
-## Main menu. Journey opens in a later milestone.
+## Main menu: the three modes, the best score and the settings.
 
 const GAME_SCENE := "res://scenes/game.tscn"
 const DAILY_SCENE := "res://scenes/daily.tscn"
+const JOURNEY_SCENE := "res://scenes/journey.tscn"
 
 var _settings: SettingsPanel
 var _gear: GearButton
@@ -38,7 +39,7 @@ func _ready() -> void:
 	classic.pressed.connect(func() -> void:
 		Session.mode = Session.CLASSIC
 		get_tree().change_scene_to_file(GAME_SCENE))
-	_add_mode("JOURNEY_SOON", 3).disabled = true
+	_add_mode("JOURNEY", 3).pressed.connect(func() -> void: get_tree().change_scene_to_file(JOURNEY_SCENE))
 	_add_mode("DAILY", 4).pressed.connect(func() -> void: get_tree().change_scene_to_file(DAILY_SCENE))
 
 	_gear = GearButton.new()

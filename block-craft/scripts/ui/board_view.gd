@@ -10,6 +10,7 @@ const SHADOW_STRENGTH := 0.32
 
 var board: Board
 var cell_size: float = 80.0
+var mat_color: Color = Paper.theme.board
 
 var _ghost_piece: Piece = null
 var _ghost_origin: Vector2i = Vector2i.ZERO
@@ -18,6 +19,7 @@ var _highlight: Array[Vector2i] = []
 
 func _init() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 ## Pass null to hide the ghost.
@@ -35,16 +37,31 @@ func set_ghost(piece: Piece, origin: Vector2i = Vector2i.ZERO) -> void:
 func _draw() -> void:
 	_draw_mat()
 	var filled: Array[Vector2i] = []
+	var obstacles: Array[Vector2i] = []
+	var stars: Array[Vector2i] = []
 	for y in Board.SIZE:
 		for x in Board.SIZE:
-			if board.get_cell(Vector2i(x, y)) != Board.EMPTY:
-				filled.append(Vector2i(x, y))
-	for cell: Vector2i in filled:
+			var cell := Vector2i(x, y)
+			if board.get_cell(cell) == Board.BLOCKED:
+				obstacles.append(cell)
+			elif board.get_cell(cell) != Board.EMPTY:
+				filled.append(cell)
+			if board.kind_at(cell) == Board.Kind.STAR:
+				stars.append(cell)
+	for cell: Vector2i in filled + obstacles:
 		Paper.draw_shadow(self, Vector2(cell) * cell_size, cell_size, SHADOW_STRENGTH, Vector2(0, cell_size * 0.05))
 	for cell: Vector2i in filled:
 		Paper.draw_square(self, Vector2(cell) * cell_size, cell_size, board.get_cell(cell))
 	for cell: Vector2i in filled:
 		Paper.draw_pattern(self, Vector2(cell) * cell_size, cell_size, board.get_cell(cell))
+	for cell: Vector2i in obstacles:
+		draw_texture_rect(_obstacle_texture(cell), Rect2(Vector2(cell) * cell_size, Vector2.ONE * cell_size), false)
+	# A star stays visible, smaller, on top of the square that covers it.
+	for cell: Vector2i in stars:
+		var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * cell_size
+		var side := cell_size * (0.8 if board.is_empty_at(cell) else 0.55)
+		StarRow.draw_star(self, middle + Vector2(0, 3), side, Color(0, 0, 0, 0.3))
+		StarRow.draw_star(self, middle, side, StarRow.GOLD)
 	if _ghost_piece != null:
 		for offset: Vector2i in _ghost_piece.cells:
 			Paper.draw_square(self, Vector2(_ghost_origin + offset) * cell_size,
@@ -53,13 +70,19 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(cell) * cell_size, Vector2.ONE * cell_size), HIGHLIGHT)
 
 
+func _obstacle_texture(cell: Vector2i) -> Texture2D:
+	if board.kind_at(cell) == Board.Kind.TAPE:
+		return Paper.theme.tape_2 if board.hits_left(cell) > 1 else Paper.theme.tape_1
+	return Paper.theme.pin
+
+
 ## A kraft sheet with cutting-mat lines: a full grid and small half-cell ticks.
 func _draw_mat() -> void:
 	var side := cell_size * Board.SIZE
 	var sheet := Rect2(Vector2.ONE * -BORDER, Vector2.ONE * (side + BORDER * 2.0))
 	for i in 4:
 		draw_rect(Rect2(sheet.position + Vector2(-i, i * 2.0), sheet.size + Vector2(i * 2.0, i)), Color(0, 0, 0, 0.05))
-	draw_texture_rect(Paper.theme.grain, sheet, true, Paper.theme.board)
+	draw_texture_rect(Paper.theme.grain, sheet, true, mat_color)
 	var line := Paper.theme.grid
 	for i in Board.SIZE + 1:
 		var p := i * cell_size

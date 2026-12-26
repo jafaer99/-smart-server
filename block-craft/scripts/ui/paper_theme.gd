@@ -18,3 +18,9 @@ extends Resource
 @export var shadow: Texture2D
 @export var plane: Texture2D
 @export var patterns: Texture2D
+## Journey: the star is tinted, the obstacles keep their own colors.
+@export var star: Texture2D
+@export var pin: Texture2D
+## Tape with 1 and with 2 clears left.
+@export var tape_1: Texture2D
+@export var tape_2: Texture2D

@@ -20,7 +20,7 @@ MAIN_MENU,Main menu,القائمة الرئيسية
 CLOSE,Close,إغلاق
 CLASSIC,Classic,كلاسيك
 CLASSIC_CONTINUE,Continue Classic,متابعة كلاسيك
-JOURNEY_SOON,Journey – soon,الرحلة – قريبًا
+JOURNEY,Journey,الرحلة
 DAILY,Daily Challenge,التحدي اليومي
 STREAK,Days in a row: %d,أيام متتالية: %d
 DAILY_TARGET,Goal: %d,الهدف: %d
@@ -49,3 +49,27 @@ WEEKDAY_3,Wed,أربعاء
 WEEKDAY_4,Thu,خميس
 WEEKDAY_5,Fri,جمعة
 WEEKDAY_6,Sat,سبت
+LEVEL,Level %d,المرحلة %d
+WORLD,World %d,العالم %d
+SEASON,Season %d,الموسم %d
+TAG_hard,Hard,صعبة
+TAG_super_hard,Super Hard,صعبة جدًا
+PLAY,Play,العب
+CLOSE,Close,إغلاق
+MAP,Map,الخريطة
+RETRY,Try again,حاول مجددًا
+NEXT_LEVEL,Next level,المرحلة التالية
+LEVEL_DONE,Level complete!,أكملت المرحلة!
+LEVEL_SOON,More levels are coming soon,المزيد من المراحل قريبًا
+PIECES_USED,Pieces used: %d,القطع المستخدمة: %d
+HELP_PIECES,3 small pieces (ad),3 قطع صغيرة (إعلان)
+GOAL_score,Reach %d points,النقاط المطلوبة: %d
+GOAL_lines,Clear %d lines,الخطوط المطلوب مسحها: %d
+GOAL_stars,Collect %d stars,النجوم المطلوب جمعها: %d
+GOAL_obstacles,Remove %d obstacles,العوائق المطلوب إزالتها: %d
+GOAL_chain,Reach chain x%d,أوصل السلسلة إلى x%d
+GOAL_WORD_score,Points,نقاط
+GOAL_WORD_chain,Chain,السلسلة
+HINT_PIN,Clear a row or column through a pin to remove it.,امسح صفًا أو عمودًا يمر بالدبوس لتزيله.
+HINT_TAPE,Tape must be cleared twice.,الشريط اللاصق يحتاج مسحتين.
+HINT_STAR,"Fill a star's cell, then clear its row or column.",املأ خانة النجمة ثم امسح صفها أو عمودها.

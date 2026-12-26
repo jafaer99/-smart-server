@@ -109,3 +109,63 @@ for i in range(6):
     pattern(ImageDraw.Draw(img), 4, i)
 a = np.asarray(img.resize((384, 64), Image.LANCZOS)) / 255.0
 save_gray(np.ones_like(a), a, "patterns.png")
+
+
+# --- Journey: star and obstacles, in full color ------------------------------
+def layer(size, draw, scale=4):
+    img = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
+    draw(ImageDraw.Draw(img), scale)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def star(name):
+    """A folded five-pointed star: each point has a light and a dark half."""
+    def draw(d, s):
+        c, tips = 64, []
+        for i in range(10):
+            r, a = (56 if i % 2 == 0 else 25), -np.pi / 2 + i * np.pi / 5
+            tips.append(((c + r * np.cos(a)) * s, (c + 3 + r * np.sin(a)) * s))
+        for i in range(10):
+            d.polygon([(c * s, (c + 3) * s), tips[i], tips[(i + 1) % 10]],
+                      fill=(255, 255, 255, 255) if i % 2 == 0 else (205, 205, 205, 255))
+    layer(128, draw).save(OUT + name)
+
+
+def card_base(color):
+    a = np.asarray(Image.open(OUT + "square.png").convert("RGBA")).astype(float)
+    flat = np.where(dist_128 < 0, 0.95, 0.93) + grain(128, 0.010)
+    out = np.dstack([np.clip(flat * ch, 0, 255) for ch in color] + [a[..., 3]])
+    return Image.fromarray(out.astype(np.uint8), "RGBA")
+
+
+yy, xx = np.mgrid[0:128, 0:128] + 0.5
+dist_128 = xx + yy - 128
+
+
+def pin_draw(d, s):
+    d.ellipse([44 * s, 78 * s, 100 * s, 94 * s], fill=(0, 0, 0, 60))
+    d.polygon([(60 * s, 66 * s), (68 * s, 66 * s), (64 * s, 98 * s)], fill=(120, 120, 125, 255))
+    d.ellipse([34 * s, 26 * s, 94 * s, 78 * s], fill=(176, 52, 48, 255))
+    d.ellipse([38 * s, 20 * s, 90 * s, 66 * s], fill=(222, 78, 66, 255))
+    d.ellipse([48 * s, 26 * s, 68 * s, 40 * s], fill=(255, 255, 255, 120))
+
+
+def strip(d, s, down):
+    a, b = ((14, 34), (94, 114)) if down else ((94, 114), (14, 34))
+    pts = [(a[0] * s, 14 * s), (a[1] * s, 14 * s), (b[1] * s, 114 * s), (b[0] * s, 114 * s)]
+    pts = [(14 * s, 34 * s), (34 * s, 14 * s), (114 * s, 94 * s), (94 * s, 114 * s)] if down else \
+          [(94 * s, 14 * s), (114 * s, 34 * s), (34 * s, 114 * s), (14 * s, 94 * s)]
+    d.polygon(pts, fill=(120, 178, 214, 225))
+    for t in range(1, 6):
+        k = t / 6
+        p = [(pts[0][0] + (pts[3][0] - pts[0][0]) * k, pts[0][1] + (pts[3][1] - pts[0][1]) * k),
+             (pts[1][0] + (pts[2][0] - pts[1][0]) * k, pts[1][1] + (pts[2][1] - pts[1][1]) * k)]
+        d.line(p, fill=(255, 255, 255, 110), width=3 * s)
+
+
+star("star.png")
+base = card_base((236, 228, 212))
+Image.alpha_composite(base, layer(128, pin_draw)).save(OUT + "pin.png")
+one = Image.alpha_composite(base, layer(128, lambda d, s: strip(d, s, True)))
+one.save(OUT + "tape_1.png")
+Image.alpha_composite(one, layer(128, lambda d, s: strip(d, s, False))).save(OUT + "tape_2.png")

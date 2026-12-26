@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PaperTheme" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="PaperTheme" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/paper_theme.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/grain.png" id="2"]
@@ -6,6 +6,10 @@
 [ext_resource type="Texture2D" path="res://assets/art/shadow.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/art/plane.png" id="5"]
 [ext_resource type="Texture2D" path="res://assets/art/patterns.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/art/star.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/art/pin.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/art/tape_1.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/art/tape_2.png" id="10"]
 
 [resource]
 script = ExtResource("1")
@@ -22,3 +26,7 @@ square = ExtResource("3")
 shadow = ExtResource("4")
 plane = ExtResource("5")
 patterns = ExtResource("6")
+star = ExtResource("7")
+pin = ExtResource("8")
+tape_1 = ExtResource("9")
+tape_2 = ExtResource("10")

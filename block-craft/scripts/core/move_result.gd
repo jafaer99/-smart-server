@@ -5,6 +5,9 @@ extends RefCounted
 var lines: Lines
 ## Cleared cell (Vector2i) -> the color index it had.
 var cleared: Dictionary = {}
+## Journey: cells of removed obstacles and collected stars.
+var obstacles: Array[Vector2i] = []
+var stars: Array[Vector2i] = []
 ## True when a clear left the whole board empty.
 var board_empty: bool = false
 ## True when the move emptied the tray and 3 new pieces were dealt.

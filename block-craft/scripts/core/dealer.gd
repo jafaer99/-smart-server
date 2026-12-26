@@ -21,6 +21,8 @@ var run_seed: int
 var trays_dealt: int = 0
 ## Off in the Daily Challenge, where everybody must get the same pieces.
 var mercy_on: bool = true
+## Journey levels may replace the weight of some families.
+var family_weights: Dictionary = {}
 
 
 func _init(new_seed: int) -> void:
@@ -33,7 +35,7 @@ func deal(board: Board, progress: float) -> Array[Piece]:
 	rng.seed = StableHash.of_ints([run_seed, trays_dealt])
 	trays_dealt += 1
 
-	var weights := weights_for(board, progress, mercy_on)
+	var weights := weights_for(board, progress, mercy_on, family_weights)
 	for draw in MAX_DRAWS:
 		var tray := _draw_tray(rng, weights)
 		if _any_fits(board, tray):
@@ -41,12 +43,22 @@ func deal(board: Board, progress: float) -> Array[Piece]:
 	return _small_tray(rng, board, progress)
 
 
+## Three small pieces, as help after a failed level.
+func deal_small(board: Board, progress: float) -> Array[Piece]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = StableHash.of_ints([run_seed, trays_dealt])
+	trays_dealt += 1
+	return _small_tray(rng, board, progress)
+
+
 ## One weight per PieceLibrary entry, with the mercy rule applied.
-static func weights_for(board: Board, progress: float, allow_mercy: bool = true) -> PackedFloat32Array:
+static func weights_for(board: Board, progress: float, allow_mercy: bool = true, replaced: Dictionary = {}) -> PackedFloat32Array:
 	var mercy := allow_mercy and board.fill_ratio() > MERCY_FILL
 	var weights := PackedFloat32Array()
 	for entry: PieceLibrary.Entry in PieceLibrary.entries():
 		var weight := entry.weight(progress)
+		if replaced.has(entry.family):
+			weight = float(replaced[entry.family]) / entry.family_size
 		if mercy and board.fits_anywhere(entry.piece):
 			weight *= MERCY_FACTOR
 		weights.append(weight)

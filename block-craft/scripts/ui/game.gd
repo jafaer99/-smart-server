@@ -26,11 +26,14 @@ const CONFETTI_PRAISE := 3
 const DEAL_TIME := 0.28
 const MENU_SCENE := "res://scenes/menu.tscn"
 const DAILY_SCENE := "res://scenes/daily.tscn"
+const JOURNEY_SCENE := "res://scenes/journey.tscn"
+const STAR_FLY_TIME := 0.7
 const NONE := -1
 
 var state: GameState
 
 var _is_daily: bool = Session.mode == Session.DAILY
+var _is_journey: bool = Session.mode == Session.JOURNEY
 
 var _board_view: BoardView
 var _piece_views: Array[PieceView] = []
@@ -38,6 +41,9 @@ var _tweens: Array[Tween] = [null, null, null]
 var _gear: GearButton
 var _settings: SettingsPanel
 var _over_panel: Control
+## Journey only.
+var _end_panel: LevelEndPanel
+var _goals: GoalsView
 var _over_score: Label
 var _over_best: Label
 var _best_label: Label
@@ -63,9 +69,14 @@ var _lift: float = 0.0
 func _ready() -> void:
 	# The board is never mirrored; _layout() places the header for each language.
 	layout_direction = Control.LAYOUT_DIRECTION_LTR
-	add_child(Paper.background())
+	var sheet := Paper.background()
+	add_child(sheet)
 
 	_board_view = BoardView.new()
+	if _is_journey:
+		var colors := Journey.palette(Journey.world_of(Session.level))
+		sheet.self_modulate = colors["background"]
+		_board_view.mat_color = colors["board"]
 	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board_view)
 
@@ -79,6 +90,10 @@ func _ready() -> void:
 	_score_label = UiKit.label("", 68)
 	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_score_label)
+	_goals = GoalsView.new()
+	_goals.visible = _is_journey
+	_score_label.visible = not _is_journey
+	add_child(_goals)
 	_chain_view = ChainView.new()
 	add_child(_chain_view)
 
@@ -98,14 +113,25 @@ func _ready() -> void:
 
 	_over_panel = _make_over_panel()
 	add_child(_over_panel)
+	_end_panel = LevelEndPanel.new()
+	_end_panel.z_index = 2
+	_end_panel.next_pressed.connect(_play_next_level)
+	_end_panel.retry_pressed.connect(_new_run)
+	_end_panel.help_pressed.connect(_help_after_ad)
+	_end_panel.map_pressed.connect(_go_to_menu)
+	add_child(_end_panel)
 	_settings = SettingsPanel.new(true, not _is_daily)
 	_settings.new_game_requested.connect(_new_run)
 	_settings.menu_requested.connect(_go_to_menu)
 	_settings.look_changed.connect(_redraw_pieces)
 	add_child(_settings)
 
-	var saved := GameState.from_dict(Save.daily_run if _is_daily else Save.classic_run)
-	if saved != null and (not _is_daily or saved.day == Daily.today()):
+	var saved := GameState.from_dict(_saved_run())
+	if saved != null and _is_daily and saved.day != Daily.today():
+		saved = null
+	if saved != null and _is_journey and saved.level.id != Session.level:
+		saved = null
+	if saved != null:
 		start_state(saved)
 	else:
 		_new_run()
@@ -132,7 +158,12 @@ func _notification(what: int) -> void:
 
 ## The run is already saved after every move.
 func _go_to_menu() -> void:
-	get_tree().change_scene_to_file(DAILY_SCENE if _is_daily else MENU_SCENE)
+	var target := MENU_SCENE
+	if _is_daily:
+		target = DAILY_SCENE
+	elif _is_journey:
+		target = JOURNEY_SCENE
+	get_tree().change_scene_to_file(target)
 
 
 func _redraw_pieces() -> void:
@@ -165,6 +196,12 @@ func _input(event: InputEvent) -> void:
 func _new_run() -> void:
 	if _finger != NONE:
 		_cancel_drag()
+	if _is_journey:
+		# The same level always deals the same pieces.
+		var level := LevelSource.load_level(Session.level)
+		start_state(GameState.new(level.run_seed, 0, level))
+		_save_run()
+		return
 	if _is_daily:
 		var day := Daily.today()
 		var allowed: bool = Save.daily.start_attempt(day)
@@ -180,10 +217,18 @@ func _new_run() -> void:
 	_save_run()
 
 
+func _saved_run() -> Dictionary:
+	if _is_daily:
+		return Save.daily_run
+	return Save.journey_run if _is_journey else Save.classic_run
+
+
 func _save_run() -> void:
 	var run := {} if state.is_over else state.to_dict()
 	if _is_daily:
 		Save.daily_run = run
+	elif _is_journey:
+		Save.journey_run = run
 	else:
 		Save.classic_run = run
 	Save.write()
@@ -207,6 +252,9 @@ func _update_best() -> bool:
 
 
 func _show_best() -> void:
+	if _is_journey:
+		_best_label.text = tr("LEVEL") % state.level.id
+		return
 	if _is_daily:
 		_best_label.text = tr("DAILY_TARGET") % Daily.target_score()
 		_over_best.text = tr("DAILY_STAMPED") if Save.daily.stamps.has(state.day) else _best_label.text
@@ -220,6 +268,9 @@ func start_state(new_state: GameState) -> void:
 	if _over_tween != null:
 		_over_tween.kill()
 	_over_panel.hide()
+	_end_panel.hide()
+	_goals.state = state
+	_goals.queue_redraw()
 	_board_view.board = state.board
 	_effects.clear_all()
 	_popups.clear_all()
@@ -246,7 +297,12 @@ func _play_move_effects(result: MoveResult, landed: Vector2) -> void:
 		return
 	Feedback.clear(result.chain)
 	_chain_view.pop()
-	_effects.play_clear(result.cleared, _board_view.position, _board_view.cell_size, landed)
+	var flying := result.cleared.duplicate()
+	for cell: Vector2i in result.obstacles:
+		flying[cell] = 0
+	for cell: Vector2i in result.stars:
+		_fly_star(cell)
+	_effects.play_clear(flying, _board_view.position, _board_view.cell_size, landed)
 	# Points float where the lines were; praise sits in the middle of the board.
 	var sum := Vector2.ZERO
 	for cell: Vector2i in result.cleared:
@@ -261,12 +317,74 @@ func _play_move_effects(result: MoveResult, landed: Vector2) -> void:
 	_popups.show_points(result.line_points + result.bonus, spot)
 
 
+## A collected star flies from the board to its goal in the header.
+func _fly_star(cell: Vector2i) -> void:
+	var star := TextureRect.new()
+	star.texture = Paper.theme.star
+	star.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	star.modulate = StarRow.GOLD
+	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star.size = Vector2.ONE * _board_view.cell_size
+	star.z_index = 1
+	star.position = _board_view.position + Vector2(cell) * _board_view.cell_size
+	add_child(star)
+	var target := _goals.position + Vector2(_goals.size.x / 2.0, GoalsView.ICON / 2.0)
+	for i in state.level.goals.size():
+		if state.level.goals[i]["type"] == "stars":
+			target = _goals.position + _goals.icon_center(i)
+	var tween := star.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.tween_property(star, "position", target - Vector2.ONE * GoalsView.ICON / 2.0, STAR_FLY_TIME)
+	tween.tween_property(star, "size", Vector2.ONE * GoalsView.ICON, STAR_FLY_TIME)
+	tween.chain().tween_callback(star.queue_free)
+
+
 func _set_shown_score(value: int) -> void:
 	_shown_score = value
 	_score_label.text = str(value)
 
 
+## Goes on with 3 small pieces after a rewarded ad, once per attempt.
+func _help_after_ad() -> void:
+	var watched: bool = await Ads.show_rewarded()
+	if not watched or not state.is_over or state.was_helped:
+		return
+	state.help()
+	start_state(state)
+	_save_run()
+	if state.is_over:
+		_show_game_over()
+
+
+func _play_next_level() -> void:
+	var next := state.level.id + 1
+	if LevelSource.load_level(next) == null or Journey.world_of(next) != Journey.world_of(Session.level):
+		# A new world starts on the map.
+		_go_to_menu()
+		return
+	Session.level = next
+	_new_run()
+
+
+func _finish_level() -> void:
+	var earned := state.level.stars_for(state.pieces_used)
+	Save.journey.record_win(state.level.id, earned)
+	_over_tween = create_tween()
+	_over_tween.tween_interval(GAME_OVER_DELAY)
+	_over_tween.tween_callback(func() -> void:
+		_end_panel.open_won(state.level.id, earned, state.pieces_used)
+		_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
+		Feedback.clear(CONFETTI_CHAIN))
+
+
 func _show_game_over() -> void:
+	if _is_journey:
+		_over_tween = create_tween()
+		_over_tween.tween_interval(GAME_OVER_DELAY)
+		_over_tween.tween_callback(func() -> void:
+			_end_panel.open_failed(state.level.id, not state.was_helped)
+			Feedback.game_over())
+		return
 	_over_score.text = str(state.scoring.score)
 	_over_tween = create_tween()
 	_over_tween.tween_interval(GAME_OVER_DELAY)
@@ -301,6 +419,8 @@ func _layout() -> void:
 	_best_label.position = Vector2(safe.position.x + 220.0, top - 6.0)
 	_score_label.size = Vector2(safe.size.x - 440.0, 84)
 	_score_label.position = Vector2(safe.position.x + 220.0, top + 28.0)
+	_goals.size = _score_label.size
+	_goals.position = _score_label.position + Vector2(0, 4)
 	# Arabic reads right to left, so the two corners swap.
 	_gear.size = Vector2(110, 110)
 	var left := safe.position.x + MARGIN
@@ -427,6 +547,10 @@ func _drop() -> void:
 			_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
 			_popups.show_stamped(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
 		_show_best()
+	elif _is_journey:
+		_goals.queue_redraw()
+		if state.is_won:
+			_finish_level()
 	elif _update_best():
 		_popups.show_new_best(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
 	_save_run()
@@ -435,7 +559,7 @@ func _drop() -> void:
 		_slide_in_tray()
 	else:
 		_refresh_dimming()
-	if state.is_over:
+	if state.is_over and not state.is_won:
 		_show_game_over()
 
 

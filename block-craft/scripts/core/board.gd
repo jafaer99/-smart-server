@@ -4,18 +4,35 @@ extends RefCounted
 
 const SIZE := 8
 const EMPTY := -1
+## Cell value of an obstacle that fills its cell. _kinds says which one.
+const BLOCKED := 6
 
-## One int per cell, row by row: EMPTY or a color index.
+## Special cells of Journey levels. BOX, WEIGHT, LOCK and KEY get their rules
+## in Milestone 10.
+enum Kind { NONE, PIN, TAPE, BOX, WEIGHT, LOCK, STAR, KEY }
+## The same list as letters, for level files.
+const KIND_CODES := ".PTBWLSK"
+## Clears needed to remove an obstacle.
+const HITS := {Kind.PIN: 1, Kind.TAPE: 2, Kind.BOX: 3}
+
+## One int per cell, row by row: EMPTY, a color index or BLOCKED.
 var _cells: PackedInt32Array = PackedInt32Array()
+var _kinds: PackedInt32Array = PackedInt32Array()
+## Clears left for obstacles.
+var _hits: PackedInt32Array = PackedInt32Array()
 
 
 func _init() -> void:
 	_cells.resize(SIZE * SIZE)
+	_kinds.resize(SIZE * SIZE)
+	_hits.resize(SIZE * SIZE)
 	clear()
 
 
 func clear() -> void:
 	_cells.fill(EMPTY)
+	_kinds.fill(Kind.NONE)
+	_hits.fill(0)
 
 
 static func is_inside(cell: Vector2i) -> bool:
@@ -77,12 +94,52 @@ func lines_after(piece: Piece, origin: Vector2i) -> Lines:
 	return _find_lines(extra)
 
 
-## Empties the given lines together and returns every cell that was removed.
-func clear_lines(lines: Lines) -> Array[Vector2i]:
-	var removed := lines.cells()
-	for cell: Vector2i in removed:
-		_cells[cell.y * SIZE + cell.x] = EMPTY
-	return removed
+## Clears the given lines together: colored cells empty, obstacles take a hit,
+## and stars under cleared cells are collected.
+func clear_lines(lines: Lines) -> ClearReport:
+	var report := ClearReport.new()
+	for cell: Vector2i in lines.cells():
+		var i := cell.y * SIZE + cell.x
+		if _cells[i] == BLOCKED:
+			if not HITS.has(_kinds[i]):
+				continue
+			_hits[i] -= 1
+			if _hits[i] > 0:
+				report.damaged.append(cell)
+				continue
+			report.destroyed[cell] = _kinds[i]
+			_kinds[i] = Kind.NONE
+		else:
+			report.removed[cell] = _cells[i]
+			if _kinds[i] == Kind.STAR:
+				report.stars.append(cell)
+				_kinds[i] = Kind.NONE
+		_cells[i] = EMPTY
+	return report
+
+
+# --- Journey cells ---------------------------------------------------------
+
+func kind_at(cell: Vector2i) -> Kind:
+	return _kinds[cell.y * SIZE + cell.x] as Kind
+
+
+func hits_left(cell: Vector2i) -> int:
+	return _hits[cell.y * SIZE + cell.x]
+
+
+func set_kinds(kinds: PackedInt32Array) -> void:
+	clear()
+	_kinds = kinds.duplicate()
+	for i in _kinds.size():
+		if HITS.has(_kinds[i]) or _kinds[i] == Kind.WEIGHT:
+			_cells[i] = BLOCKED
+			_hits[i] = HITS.get(_kinds[i], 0)
+
+
+## Obstacles that a level can ask to remove.
+func obstacles_left() -> int:
+	return _kinds.count(Kind.PIN) + _kinds.count(Kind.TAPE) + _kinds.count(Kind.BOX)
 
 
 func _find_lines(extra: Dictionary) -> Lines:
@@ -102,18 +159,33 @@ func _find_lines(extra: Dictionary) -> Lines:
 	return lines
 
 
-func to_array() -> PackedInt32Array:
-	return _cells.duplicate()
+func to_dict() -> Dictionary:
+	return {"cells": Array(_cells), "kinds": Array(_kinds), "hits": Array(_hits)}
 
 
-## Loads saved cells. Returns false and changes nothing if they are not valid.
-func load_array(values: Array, color_count: int) -> bool:
-	if values.size() != _cells.size():
+## Loads a saved board. Returns false and changes nothing if it is not valid.
+func load_dict(data: Dictionary) -> bool:
+	var cells := _int_list(data.get("cells"), EMPTY, BLOCKED)
+	var kinds := _int_list(data.get("kinds"), 0, KIND_CODES.length() - 1)
+	var hits := _int_list(data.get("hits"), 0, 3)
+	if cells.is_empty() or kinds.is_empty() or hits.is_empty():
 		return false
-	var loaded := PackedInt32Array()
-	for value: Variant in values:
-		if not (value is float or value is int) or value < EMPTY or value >= color_count:
+	for i in cells.size():
+		if (cells[i] == BLOCKED) != (HITS.has(kinds[i]) or kinds[i] == Kind.WEIGHT):
 			return false
-		loaded.append(int(value))
-	_cells = loaded
+	_cells = cells
+	_kinds = kinds
+	_hits = hits
 	return true
+
+
+## Empty if the value is not a full board of whole numbers in the range.
+func _int_list(values: Variant, lowest: int, highest: int) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	if not values is Array or values.size() != SIZE * SIZE:
+		return result
+	for value: Variant in values:
+		if not (value is float or value is int) or value < lowest or value > highest:
+			return PackedInt32Array()
+		result.append(int(value))
+	return result

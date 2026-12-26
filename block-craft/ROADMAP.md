@@ -8,7 +8,7 @@
 - [x] 5. Save and resume, best score, settings, Arabic/English
 - [x] 6. Paper-craft visuals, main menu, themes
 - [x] 7. Daily Challenge
-- [ ] 8. Journey engine and world map
+- [x] 8. Journey engine and world map
 - [ ] 9. Level generator, solver bot, 1200 levels, endless levels
 - [ ] 10. Remaining obstacles and tutorials
 - [ ] 11. Buttons economy, daily gift, boosters, **hints**, themes shop, achievements
