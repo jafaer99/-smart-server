@@ -99,9 +99,16 @@ func lines_after(piece: Piece, origin: Vector2i) -> Lines:
 ## Clears the given lines together: colored cells empty, obstacles take a hit,
 ## and stars under cleared cells are collected.
 func clear_lines(lines: Lines) -> ClearReport:
+	return clear_cells(lines.cells())
+
+
+## The same for any cells, used by the scissors. Skips empty and locked cells.
+func clear_cells(cells: Array[Vector2i]) -> ClearReport:
 	var report := ClearReport.new()
-	for cell: Vector2i in lines.cells():
+	for cell: Vector2i in cells:
 		var i := cell.y * SIZE + cell.x
+		if _cells[i] == EMPTY or _cells[i] == LOCKED:
+			continue
 		if _cells[i] == BLOCKED:
 			if not HITS.has(_kinds[i]):
 				continue

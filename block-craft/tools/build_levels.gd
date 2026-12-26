@@ -17,7 +17,7 @@ const MAX_ATTEMPTS := 30
 
 
 func _initialize() -> void:
-	SolverBot.prepare()
+	BitBoard.prepare()
 	var args := OS.get_cmdline_user_args()
 	var numbers: Array[int] = []
 	for i in range(1, args.size()):

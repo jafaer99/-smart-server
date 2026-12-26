@@ -10,6 +10,8 @@ const TRAY_MIN_HEIGHT := 300.0
 const TRAY_CENTER := 150.0
 ## Empty space above the banner, so a drag never starts on the ad by mistake.
 const BANNER_GAP := 36.0
+## Room for the helper buttons between the tray and the banner.
+const BAR_SPACE := HelperBar.BUTTON + 6.0
 const TRAY_CELL_RATIO := 0.55
 ## The longest piece is 5 cells and must fit in one tray slot.
 const LONGEST_PIECE := 5
@@ -45,8 +47,18 @@ var _over_panel: Control
 var _end_panel: LevelEndPanel
 var _goals: GoalsView
 var _left_label: Label
+## Hints and boosters. Hidden in the Daily Challenge.
+var _bar: HelperBar
+var _help_panel: HelpPanel
+var _tutorial: TutorialPanel
+## "rotate" or "scissors" while waiting for the player to choose where.
+var _tool: String = ""
+## The finger that aims the scissors.
+var _tool_finger: int = NONE
+var _has_hint: bool = false
 var _over_score: Label
 var _over_best: Label
+var _over_help: Button
 var _best_label: Label
 ## True once this run holds the record, so "New best!" shows only once.
 var _is_record: bool = false
@@ -119,11 +131,22 @@ func _ready() -> void:
 	add_child(_over_panel)
 	_end_panel = LevelEndPanel.new()
 	_end_panel.z_index = 2
-	_end_panel.next_pressed.connect(_play_next_level)
-	_end_panel.retry_pressed.connect(_new_run)
+	_end_panel.next_pressed.connect(_leave_level.bind(_play_next_level))
+	_end_panel.retry_pressed.connect(_leave_level.bind(_new_run))
 	_end_panel.help_pressed.connect(_help_after_ad)
-	_end_panel.map_pressed.connect(_go_to_menu)
+	_end_panel.map_pressed.connect(_leave_level.bind(_go_to_menu))
 	add_child(_end_panel)
+	_bar = HelperBar.new()
+	_bar.visible = not _is_daily
+	_bar.helper_pressed.connect(_use_helper)
+	_bar.more_pressed.connect(_open_help)
+	add_child(_bar)
+	move_child(_bar, _over_panel.get_index())
+	_help_panel = HelpPanel.new()
+	_help_panel.stock_changed.connect(_refresh_bar)
+	add_child(_help_panel)
+	_tutorial = TutorialPanel.new()
+	add_child(_tutorial)
 	_settings = SettingsPanel.new(true, not _is_daily)
 	_settings.new_game_requested.connect(_new_run)
 	_settings.menu_requested.connect(_go_to_menu)
@@ -143,6 +166,8 @@ func _ready() -> void:
 	Ads.banner_space_changed.connect(_layout)
 	Ads.show_banner()
 	_layout()
+	if not _is_daily:
+		_tutorial.show_new(state.level)
 
 
 func _notification(what: int) -> void:
@@ -154,8 +179,14 @@ func _notification(what: int) -> void:
 		_show_best()
 		_layout()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if Ads.is_open() or _tutorial.visible:
+			return
 		if _settings.visible:
 			_settings.hide()
+		elif _help_panel.visible:
+			_help_panel.hide()
+		elif _tool != "":
+			_set_tool("")
 		else:
 			_go_to_menu()
 
@@ -176,11 +207,19 @@ func _redraw_pieces() -> void:
 		view.queue_redraw()
 
 
+func _is_covered() -> bool:
+	return _settings.visible or _help_panel.visible or _tutorial.visible or Ads.is_open()
+
+
 func _input(event: InputEvent) -> void:
+	if _tool != "":
+		if not _is_covered():
+			_tool_input(event)
+		return
 	var touch := event as InputEventScreenTouch
 	if touch != null:
 		if touch.pressed:
-			if _finger == NONE and not state.is_over and not _settings.visible:
+			if _finger == NONE and not state.is_over and not _is_covered():
 				_start_drag(touch.index, touch.position)
 		elif touch.index == _finger:
 			_finger_pos = touch.position
@@ -193,6 +232,154 @@ func _input(event: InputEvent) -> void:
 	if drag != null and drag.index == _finger:
 		_finger_pos = drag.position
 		_update_drag()
+
+
+# --- Helpers ---------------------------------------------------------------
+
+func _refresh_bar() -> void:
+	_bar.refresh(Save.helpers, _tool)
+
+
+func _open_help() -> void:
+	if state.is_over or _is_covered():
+		return
+	if _finger != NONE:
+		_cancel_drag()
+	_set_tool("")
+	_help_panel.open()
+
+
+func _use_helper(name: String) -> void:
+	if state.is_over or _is_covered() or _finger != NONE:
+		return
+	Feedback.pickup()
+	if _tool == name:
+		_set_tool("")
+		return
+	_set_tool("")
+	if Save.helpers.count(name) == 0:
+		_help_panel.open()
+		return
+	match name:
+		"hint":
+			_show_hint()
+		"swap":
+			_spend(name)
+			state.swap()
+			_clear_hint()
+			_show_tray()
+			for slot in GameState.TRAY_SIZE:
+				_slide_in(slot)
+			_save_run()
+		_:
+			_set_tool(name)
+
+
+## Takes one helper from the stock.
+func _spend(name: String) -> void:
+	Save.helpers.use(name)
+	Save.write()
+	_refresh_bar()
+
+
+func _set_tool(name: String) -> void:
+	_tool = name
+	_tool_finger = NONE
+	_board_view.set_highlight([])
+	_refresh_bar()
+	_show_pieces_left()
+
+
+func _show_hint() -> void:
+	# Asking again before the next move shows the same hint and costs nothing.
+	if _has_hint:
+		return
+	var move := SolverBot.new().best_move(state)
+	if move.is_empty():
+		return
+	_spend("hint")
+	_has_hint = true
+	_board_view.set_hint(state.tray[move[0]], move[1])
+	_pop_piece(move[0])
+
+
+func _clear_hint() -> void:
+	_has_hint = false
+	_board_view.set_hint(null)
+
+
+func _tool_input(event: InputEvent) -> void:
+	var touch := event as InputEventScreenTouch
+	if _tool == "rotate":
+		if touch == null or not touch.pressed:
+			return
+		for slot in GameState.TRAY_SIZE:
+			if _slot_rect(slot).has_point(touch.position) and state.rotate(slot):
+				_spend("rotate")
+				_set_tool("")
+				_clear_hint()
+				_rest_slot(slot)
+				_refresh_dimming()
+				_pop_piece(slot)
+				_save_run()
+				return
+		return
+	# Scissors: aim with the finger, cut when it is lifted.
+	var drag := event as InputEventScreenDrag
+	if touch != null and touch.pressed and _tool_finger == NONE:
+		if Rect2(_board_view.position, _board_view.size).has_point(touch.position):
+			_tool_finger = touch.index
+			_board_view.set_highlight(GameState.cut_area(_cell_at(touch.position)))
+	elif drag != null and drag.index == _tool_finger:
+		_board_view.set_highlight(GameState.cut_area(_cell_at(drag.position)))
+	elif touch != null and not touch.pressed and touch.index == _tool_finger:
+		if touch.canceled:
+			_tool_finger = NONE
+			_board_view.set_highlight([])
+		else:
+			_cut(_cell_at(touch.position))
+
+
+func _cell_at(pos: Vector2) -> Vector2i:
+	var cell := Vector2i(((pos - _board_view.position) / _board_view.cell_size).floor())
+	return cell.clamp(Vector2i.ZERO, Vector2i.ONE * (Board.SIZE - 1))
+
+
+func _cut(cell: Vector2i) -> void:
+	var result := state.cut(cell)
+	if result == null:
+		_tool_finger = NONE
+		_board_view.set_highlight([])
+		return
+	_spend("scissors")
+	_set_tool("")
+	_clear_hint()
+	_board_view.queue_redraw()
+	_fly_cleared(result, _board_view.position + (Vector2(cell) + Vector2(0.5, 0.5)) * _board_view.cell_size)
+	Feedback.clear(1)
+	_refresh_dimming()
+	if _is_journey:
+		_after_journey_move()
+	_save_run()
+
+
+## A small jump that points at a tray piece.
+func _pop_piece(slot: int) -> void:
+	var view := _piece_views[slot]
+	_kill_tween(slot)
+	var home := _tray_pos(slot)
+	var tween := create_tween().set_trans(Tween.TRANS_SINE)
+	for i in 2:
+		tween.tween_property(view, "position", home - Vector2(0, 26), 0.14)
+		tween.tween_property(view, "position", home, 0.14)
+	_tweens[slot] = tween
+
+
+func _after_journey_move() -> void:
+	_goals.queue_redraw()
+	_show_pieces_left()
+	if state.is_won:
+		_finish_level()
 
 
 # --- Run -------------------------------------------------------------------
@@ -255,12 +442,13 @@ func _update_best() -> bool:
 	return just_beaten
 
 
-## Only levels with a piece limit show this. It turns red near the end.
+## The line above the tray: pieces left in levels with a limit (red near the
+## end), or what to do with the chosen booster.
 func _show_pieces_left() -> void:
 	var left := state.pieces_left()
-	_left_label.visible = left >= 0
-	_left_label.text = tr("PIECES_LEFT") % left
-	var color := Paper.theme.pieces[0].darkened(0.2) if left <= 5 else Paper.theme.text
+	_left_label.visible = left >= 0 or _tool != ""
+	_left_label.text = tr("PIECES_LEFT") % left if _tool == "" else tr("CHOOSE_" + _tool)
+	var color := Paper.theme.pieces[0].darkened(0.2) if left <= 5 and _tool == "" else Paper.theme.text
 	_left_label.add_theme_color_override("font_color", color)
 
 
@@ -283,9 +471,10 @@ func start_state(new_state: GameState) -> void:
 	_over_panel.hide()
 	_end_panel.hide()
 	_goals.state = state
-	_show_pieces_left()
 	_goals.queue_redraw()
 	_board_view.board = state.board
+	_clear_hint()
+	_set_tool("")
 	_effects.clear_all()
 	_popups.clear_all()
 	_chain_view.show_chain(state.scoring.chain, state.scoring.misses)
@@ -311,14 +500,7 @@ func _play_move_effects(result: MoveResult, landed: Vector2) -> void:
 		return
 	Feedback.clear(result.chain)
 	_chain_view.pop()
-	var flying := result.cleared.duplicate()
-	for cell: Vector2i in result.obstacles:
-		flying[cell] = 0
-	for cell: Vector2i in result.unlocked:
-		flying[cell] = 1
-	for cell: Vector2i in result.stars:
-		_fly_star(cell)
-	_effects.play_clear(flying, _board_view.position, _board_view.cell_size, landed)
+	_fly_cleared(result, landed)
 	# Points float where the lines were; praise sits in the middle of the board.
 	var sum := Vector2.ZERO
 	for cell: Vector2i in result.cleared:
@@ -331,6 +513,18 @@ func _play_move_effects(result: MoveResult, landed: Vector2) -> void:
 		_popups.show_praise(result.praise_level(), middle - Vector2(0, 60))
 		spot = middle + Vector2(0, 60)
 	_popups.show_points(result.line_points + result.bonus, spot)
+
+
+## Cleared squares and removed obstacles fly away as paper planes.
+func _fly_cleared(result: MoveResult, landed: Vector2) -> void:
+	var flying := result.cleared.duplicate()
+	for cell: Vector2i in result.obstacles:
+		flying[cell] = 0
+	for cell: Vector2i in result.unlocked:
+		flying[cell] = 1
+	for cell: Vector2i in result.stars:
+		_fly_star(cell)
+	_effects.play_clear(flying, _board_view.position, _board_view.cell_size, landed)
 
 
 ## A collected star flies from the board to its goal in the header.
@@ -360,7 +554,7 @@ func _set_shown_score(value: int) -> void:
 	_score_label.text = str(value)
 
 
-## Goes on with 3 small pieces after a rewarded ad, once per attempt.
+## Goes on with 3 small pieces after a rewarded ad, once per run.
 func _help_after_ad() -> void:
 	var watched: bool = await Ads.show_rewarded()
 	if not watched or not state.is_over or state.was_helped:
@@ -380,6 +574,7 @@ func _play_next_level() -> void:
 		return
 	Session.level = next
 	_new_run()
+	_tutorial.show_new(state.level)
 
 
 func _finish_level() -> void:
@@ -394,19 +589,36 @@ func _finish_level() -> void:
 		Feedback.clear(CONFETTI_CHAIN))
 
 
-func _show_game_over() -> void:
-	if _is_journey:
-		_over_tween = create_tween()
-		_over_tween.tween_interval(GAME_OVER_DELAY)
-		_over_tween.tween_callback(func() -> void:
-			_end_panel.open_failed(state.level.id, not state.was_helped, state.pieces_left() == 0)
-			Feedback.game_over())
-		return
-	_over_score.text = str(state.scoring.score)
+## A moment to see the board, then an ad, then the panel.
+func _after_loss(show_panel: Callable) -> void:
+	var lost := state
+	Feedback.game_over()
 	_over_tween = create_tween()
 	_over_tween.tween_interval(GAME_OVER_DELAY)
-	_over_tween.tween_callback(_over_panel.show)
-	_over_tween.tween_callback(Feedback.game_over)
+	_over_tween.tween_callback(func() -> void:
+		await Ads.show_interstitial("loss")
+		if state == lost and state.is_over:
+			show_panel.call())
+
+
+## Buttons of the end panel. After a win the ad comes here, between two levels;
+## after a loss it was already shown.
+func _leave_level(action: Callable) -> void:
+	if Ads.is_open():
+		return
+	if state.is_won:
+		await Ads.show_interstitial("win")
+	action.call()
+
+
+func _show_game_over() -> void:
+	if _is_journey:
+		_after_loss(func() -> void:
+			_end_panel.open_failed(state.level.id, not state.was_helped, state.pieces_left() == 0))
+		return
+	_over_score.text = str(state.scoring.score)
+	_over_help.visible = not _is_daily and not state.was_helped
+	_after_loss(_over_panel.show)
 
 
 # --- Layout ----------------------------------------------------------------
@@ -419,9 +631,10 @@ func _layout() -> void:
 	if banner.y > 0.0:
 		Ads.place_banner(safe.get_center().x, safe.end.y)
 		safe.size.y -= banner.y + BANNER_GAP
+	var bar_space := 0.0 if _is_daily else BAR_SPACE
 	var cell := floorf(minf(
 		(safe.size.x - MARGIN * 2.0) / Board.SIZE,
-		(safe.size.y - TOP_SPACE - TRAY_MIN_HEIGHT) / Board.SIZE))
+		(safe.size.y - TOP_SPACE - TRAY_MIN_HEIGHT - bar_space) / Board.SIZE))
 	var side := cell * Board.SIZE
 	_board_view.cell_size = cell
 	_board_view.size = Vector2(side, side)
@@ -430,7 +643,10 @@ func _layout() -> void:
 	_board_view.queue_redraw()
 
 	var tray_top := _board_view.position.y + side + 20.0
-	_tray_rect = Rect2(_board_view.position.x, tray_top, side, safe.end.y - tray_top)
+	_tray_rect = Rect2(_board_view.position.x, tray_top, side, safe.end.y - tray_top - bar_space)
+	_bar.position = Vector2(_board_view.position.x, safe.end.y - HelperBar.BUTTON)
+	_bar.size = Vector2(side, HelperBar.BUTTON)
+	_bar.arrange()
 	_left_label.size = Vector2(side, 40)
 	_left_label.position = Vector2(_board_view.position.x, tray_top - 6.0)
 	var top := safe.position.y + HEADER_TOP
@@ -468,31 +684,34 @@ func _tray_pos(slot: int) -> Vector2:
 	return center - Vector2(state.tray[slot].size) * _tray_cell() / 2.0
 
 
-## Puts every remaining piece at rest in its slot.
+## Puts every piece at rest in its slot.
 func _show_tray() -> void:
 	for slot in GameState.TRAY_SIZE:
-		_kill_tween(slot)
-		var view := _piece_views[slot]
-		view.piece = state.tray[slot]
-		view.visible = view.piece != null
-		if view.visible:
-			view.lifted = false
-			view.scale = Vector2.ONE
-			view.cell_size = _tray_cell()
-			view.position = _tray_pos(slot)
+		_rest_slot(slot)
 	_refresh_dimming()
 
 
-## New pieces slide up into place, one after the other.
-func _slide_in_tray() -> void:
-	for slot in GameState.TRAY_SIZE:
-		var view := _piece_views[slot]
-		view.position.y += 90.0
-		view.scale = Vector2.ZERO
-		var tween := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tween.tween_property(view, "position", _tray_pos(slot), DEAL_TIME).set_delay(slot * 0.06)
-		tween.tween_property(view, "scale", Vector2.ONE, DEAL_TIME).set_delay(slot * 0.06)
-		_tweens[slot] = tween
+func _rest_slot(slot: int) -> void:
+	_kill_tween(slot)
+	var view := _piece_views[slot]
+	view.piece = state.tray[slot]
+	view.visible = view.piece != null
+	if view.visible:
+		view.lifted = false
+		view.scale = Vector2.ONE
+		view.cell_size = _tray_cell()
+		view.position = _tray_pos(slot)
+
+
+## A new piece slides up into place.
+func _slide_in(slot: int) -> void:
+	var view := _piece_views[slot]
+	view.position.y += 90.0
+	view.scale = Vector2.ZERO
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(view, "position", _tray_pos(slot), DEAL_TIME)
+	tween.tween_property(view, "scale", Vector2.ONE, DEAL_TIME)
+	_tweens[slot] = tween
 
 
 func _refresh_dimming() -> void:
@@ -559,6 +778,7 @@ func _drop() -> void:
 	_release()
 	_kill_tween(slot)
 	_piece_views[slot].hide()
+	_clear_hint()
 	_board_view.queue_redraw()
 	_play_move_effects(result, landed)
 	if _is_daily:
@@ -567,18 +787,14 @@ func _drop() -> void:
 			_popups.show_stamped(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
 		_show_best()
 	elif _is_journey:
-		_goals.queue_redraw()
-		_show_pieces_left()
-		if state.is_won:
-			_finish_level()
+		_after_journey_move()
 	elif _update_best():
 		_popups.show_new_best(_board_view.position + Vector2(_board_view.size.x / 2.0, 90))
 	_save_run()
-	if result.dealt:
-		_show_tray()
-		_slide_in_tray()
-	else:
-		_refresh_dimming()
+	_rest_slot(slot)
+	if state.tray[slot] != null:
+		_slide_in(slot)
+	_refresh_dimming()
 	if state.is_over and not state.is_won:
 		_show_game_over()
 
@@ -623,8 +839,13 @@ func _make_over_panel() -> Control:
 	_over_best = UiKit.label("", 40, Color.WHITE)
 	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_over_best)
+	_over_help = UiKit.button("HELP_PIECES", Paper.theme.pieces[1], 38)
+	_over_help.custom_minimum_size = Vector2(500, 104)
+	_over_help.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_over_help.pressed.connect(_help_after_ad)
+	column.add_child(_over_help)
 	var again := UiKit.button("CONTINUE" if _is_daily else "PLAY_AGAIN", Paper.theme.pieces[2], 46)
-	again.custom_minimum_size = Vector2(340, 110)
+	again.custom_minimum_size = Vector2(500, 104)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(_go_to_menu if _is_daily else _new_run)
 	column.add_child(again)

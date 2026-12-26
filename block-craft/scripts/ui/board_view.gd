@@ -15,6 +15,8 @@ var mat_color: Color = Paper.theme.board
 var _ghost_piece: Piece = null
 var _ghost_origin: Vector2i = Vector2i.ZERO
 var _highlight: Array[Vector2i] = []
+var _hint_piece: Piece = null
+var _hint_origin: Vector2i
 
 
 func _init() -> void:
@@ -31,6 +33,19 @@ func set_ghost(piece: Piece, origin: Vector2i = Vector2i.ZERO) -> void:
 	_highlight.clear()
 	if piece != null:
 		_highlight = board.lines_after(piece, origin).cells()
+	queue_redraw()
+
+
+## Lights up some cells, like the area that the scissors would cut.
+func set_highlight(cells: Array[Vector2i]) -> void:
+	_highlight = cells
+	queue_redraw()
+
+
+## A suggested place for a piece. Stays until it is taken away with null.
+func set_hint(piece: Piece, origin: Vector2i = Vector2i.ZERO) -> void:
+	_hint_piece = piece
+	_hint_origin = origin
 	queue_redraw()
 
 
@@ -72,6 +87,11 @@ func _draw() -> void:
 		var side := cell_size * (0.85 if board.is_empty_at(cell) else 0.65)
 		var corner := (Vector2(cell) + Vector2(0.5, 0.5)) * cell_size - Vector2.ONE * side / 2.0
 		draw_texture_rect(Paper.theme.key, Rect2(corner, Vector2.ONE * side), false)
+	if _hint_piece != null:
+		for offset: Vector2i in _hint_piece.cells:
+			var spot := Rect2(Vector2(_hint_origin + offset) * cell_size, Vector2.ONE * cell_size)
+			Paper.draw_square(self, spot.position, cell_size, _hint_piece.color, 0.35)
+			draw_rect(spot.grow(-3.0), Color.WHITE, false, 5.0)
 	if _ghost_piece != null:
 		for offset: Vector2i in _ghost_piece.cells:
 			Paper.draw_square(self, Vector2(_ghost_origin + offset) * cell_size,

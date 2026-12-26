@@ -219,3 +219,41 @@ for left in (1, 2, 3):
 layer(128, weight_draw).save(OUT + "weight.png")
 layer(128, lock_draw).save(OUT + "lock.png")
 layer(128, key_draw).save(OUT + "key.png")
+
+
+# --- White icons for the helper buttons ---------------------------------------
+W = (255, 255, 255, 255)
+
+
+def arrow_head(d, s, x, y, angle, r):
+    pts = [((x + r * np.cos(angle + k)) * s, (y + r * np.sin(angle + k)) * s) for k in (0, 2.4, -2.4)]
+    d.polygon(pts, fill=W)
+
+
+def hint_draw(d, s):
+    d.ellipse([34 * s, 14 * s, 94 * s, 74 * s], fill=W)
+    d.polygon([(44 * s, 62 * s), (84 * s, 62 * s), (78 * s, 86 * s), (50 * s, 86 * s)], fill=W)
+    d.rounded_rectangle([50 * s, 91 * s, 78 * s, 99 * s], 4 * s, fill=W)
+    d.rounded_rectangle([54 * s, 104 * s, 74 * s, 112 * s], 4 * s, fill=W)
+
+
+def rotate_draw(d, s):
+    d.arc([26 * s, 26 * s, 102 * s, 102 * s], -50, 230, fill=W, width=13 * s)
+    arrow_head(d, s, 90, 36, -2.3, 24)
+
+
+def swap_draw(d, s):
+    for y, a, b, angle in ((44, 20, 86, 0), (84, 42, 108, np.pi)):
+        d.rounded_rectangle([a * s, (y - 6) * s, b * s, (y + 6) * s], 5 * s, fill=W)
+        arrow_head(d, s, 92 if angle == 0 else 36, y, angle, 22)
+
+
+def scissors_draw(d, s):
+    d.line([(48 * s, 80 * s), (92 * s, 14 * s)], fill=W, width=11 * s)
+    d.line([(80 * s, 80 * s), (36 * s, 14 * s)], fill=W, width=11 * s)
+    d.ellipse([22 * s, 74 * s, 58 * s, 110 * s], outline=W, width=10 * s)
+    d.ellipse([70 * s, 74 * s, 106 * s, 110 * s], outline=W, width=10 * s)
+
+
+for name, draw in (("hint", hint_draw), ("rotate", rotate_draw), ("swap", swap_draw), ("scissors", scissors_draw)):
+    layer(128, draw).save(OUT + "icon_" + name + ".png")

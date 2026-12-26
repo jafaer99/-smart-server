@@ -27,3 +27,5 @@ extends Resource
 @export var weight: Texture2D
 @export var lock: Texture2D
 @export var key: Texture2D
+## In the order of Helpers.NAMES.
+@export var helper_icons: Array[Texture2D]

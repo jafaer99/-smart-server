@@ -3,14 +3,13 @@ extends Node
 ## talks to an ad plugin directly.
 ##
 ## For now the ads are FAKE: a small box in the size and place of the real
-## banner, and a short waiting screen for rewarded ads. Milestone 12 replaces
+## banner, and a short waiting screen for full-screen ads. Milestone 12 replaces
 ## them with AdMob, using test IDs.
 
 ## Sent when the space needed by the banner changes, so screens can lay out again.
 signal banner_space_changed
 
 const CONFIG_PATH := "res://data/ads_config.json"
-const FAKE_REWARDED_SECONDS := 2.0
 const ANDROID_BASE_DPI := 160.0
 ## Game units per dp when the real screen density is unknown (desktop, tests).
 const DEFAULT_UNITS_PER_DP := 2.0
@@ -21,11 +20,16 @@ var ads_removed: bool = false:
 		ads_removed = value
 		_refresh()
 
+## How long the fake full-screen ads stay.
+var fake_seconds: float = 2.0
+var interstitials_shown: int = 0
+
 var _config: Dictionary = {}
 var _wanted: bool = false
 var _layer: CanvasLayer
 var _box: Label
-var _rewarded_open: bool = false
+var _full_screen_open: bool = false
+var _last_rewarded_ms: int = -1000000
 
 
 func _ready() -> void:
@@ -76,12 +80,35 @@ func place_banner(center_x: float, bottom_y: float) -> void:
 	_box.position = Vector2(center_x - _box.size.x / 2.0, bottom_y - _box.size.y)
 
 
+## True while a full-screen ad covers the game.
+func is_open() -> bool:
+	return _full_screen_open
+
+
 ## Shows a rewarded ad. Use with await: true means the player earned the reward.
 ## Works after "Remove Ads" too, because the player asks for these.
 func show_rewarded() -> bool:
-	if _rewarded_open:
+	if _full_screen_open:
 		return false
-	_rewarded_open = true
+	await _show_fake("TEST_REWARDED")
+	_last_rewarded_ms = Time.get_ticks_msec()
+	return true
+
+
+## Shows a full-screen ad at a natural break: moment is "loss" or "win". Use
+## with await. Does nothing right after a rewarded ad or without ads.
+func show_interstitial(moment: String) -> void:
+	if _full_screen_open or ads_removed or not bool(_config.get("interstitial_after_" + moment, false)):
+		return
+	var pause := float(_config.get("interstitial_seconds_after_rewarded", 30)) * 1000.0
+	if Time.get_ticks_msec() - _last_rewarded_ms < pause:
+		return
+	interstitials_shown += 1
+	await _show_fake("TEST_INTERSTITIAL")
+
+
+func _show_fake(message: String) -> void:
+	_full_screen_open = true
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	var shade := ColorRect.new()
@@ -89,17 +116,16 @@ func show_rewarded() -> bool:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(shade)
 	var text := Label.new()
-	text.text = "TEST_REWARDED"
+	text.text = message
 	text.set_anchors_preset(Control.PRESET_FULL_RECT)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.add_theme_font_size_override("font_size", 48)
 	layer.add_child(text)
 	add_child(layer)
-	await get_tree().create_timer(FAKE_REWARDED_SECONDS).timeout
+	await get_tree().create_timer(fake_seconds).timeout
 	layer.queue_free()
-	_rewarded_open = false
-	return true
+	_full_screen_open = false
 
 
 func _refresh() -> void:

@@ -7,13 +7,13 @@ var lines: Lines
 var cleared: Dictionary = {}
 ## Journey: cells of removed obstacles and collected stars.
 var obstacles: Array[Vector2i] = []
+## Obstacles that were hit but are still there.
+var damaged: Array[Vector2i] = []
 var stars: Array[Vector2i] = []
 var keys: Array[Vector2i] = []
 var unlocked: Array[Vector2i] = []
 ## True when a clear left the whole board empty.
 var board_empty: bool = false
-## True when the move emptied the tray and 3 new pieces were dealt.
-var dealt: bool = false
 
 ## Filled in by Scoring.
 var chain: int = 0

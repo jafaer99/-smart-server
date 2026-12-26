@@ -12,6 +12,9 @@ const AHEAD := 3
 const PLAYS := 5
 const MAX_ATTEMPTS := 10
 const NO_TASK := -1
+## Levels made by test versions before this one are thrown away. Never raise it
+## after the game is published.
+const OLDEST_VERSION := 2
 
 var _path: String = PATH
 var _queue: Array[int] = []
@@ -39,7 +42,7 @@ func open(path: String) -> void:
 	for line: String in FileAccess.get_file_as_string(path).split("\n", false):
 		var data: Variant = JSON.parse_string(line)
 		# The first line of a level counts, so a stored level never changes.
-		if data is Dictionary and Level.from_dict(data) != null and not LevelSource.endless.has(int(data["id"])):
+		if data is Dictionary and int(data.get("version", 0)) >= OLDEST_VERSION and Level.from_dict(data) != null and not LevelSource.endless.has(int(data["id"])):
 			LevelSource.endless[int(data["id"])] = line
 
 
@@ -55,7 +58,7 @@ func _start_next() -> void:
 	if _task != NO_TASK or _queue.is_empty() or _stopping:
 		return
 	# Shared tables must exist before the thread reads them.
-	SolverBot.prepare()
+	BitBoard.prepare()
 	Journey.tag_of(1)
 	_task = WorkerThreadPool.add_task(_make.bind(_queue[0]), false, "endless level")
 

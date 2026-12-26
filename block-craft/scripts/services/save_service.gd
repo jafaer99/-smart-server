@@ -14,6 +14,9 @@ var daily_run: Dictionary = {}
 var journey := Journey.new()
 ## The unfinished Journey level, or empty.
 var journey_run: Dictionary = {}
+var helpers := Helpers.new()
+## Tutorial cards already shown.
+var seen: Array[String] = []
 var music_on: bool = true
 var sound_on: bool = true
 var vibration_on: bool = true
@@ -42,6 +45,11 @@ func open(path: String) -> void:
 	daily_run = data["daily_run"] if data.get("daily_run") is Dictionary else {}
 	journey = Journey.from_dict(data["journey"] if data.get("journey") is Dictionary else {})
 	journey_run = data["journey_run"] if data.get("journey_run") is Dictionary else {}
+	helpers = Helpers.from_dict(data["helpers"] if data.get("helpers") is Dictionary else {})
+	seen.clear()
+	if data.get("seen") is Array:
+		for topic: Variant in data["seen"]:
+			seen.append(str(topic))
 	music_on = _flag(data, "music_on", true)
 	sound_on = _flag(data, "sound_on", true)
 	vibration_on = _flag(data, "vibration_on", true)
@@ -65,6 +73,8 @@ func write() -> void:
 		"daily_run": daily_run,
 		"journey": journey.to_dict(),
 		"journey_run": journey_run,
+		"helpers": helpers.to_dict(),
+		"seen": seen,
 		"music_on": music_on,
 		"sound_on": sound_on,
 		"vibration_on": vibration_on,

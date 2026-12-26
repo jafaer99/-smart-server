@@ -3,6 +3,8 @@ extends SceneTree
 ##   godot --headless -s tests/run_tests.gd
 ## Exit code is 0 when everything passes.
 
+const ALL_TOPICS: Array[String] = ["helpers", "pin", "star", "tape", "box", "weight", "key", "limit", "chain"]
+
 var _checks: int = 0
 var _failures: int = 0
 
@@ -11,6 +13,9 @@ func _initialize() -> void:
 	# Autoloads become ready on the first frame. Then leave the real save alone.
 	await process_frame
 	root.get_node("Save").open("user://test_save.json")
+	# No tutorial cards in the way, and short fake ads.
+	root.get_node("Save").seen.assign(ALL_TOPICS)
+	root.get_node("Ads").fake_seconds = 0.05
 	_test_piece()
 	_test_board()
 	_test_lines()
@@ -18,6 +23,7 @@ func _initialize() -> void:
 	_test_pieces_data()
 	_test_dealer()
 	_test_run()
+	_test_helpers()
 	_test_saving()
 	_test_daily_logic()
 	_test_journey_logic()
@@ -28,6 +34,7 @@ func _initialize() -> void:
 	await _test_effects_and_menu()
 	await _test_daily_screens()
 	await _test_journey_screens()
+	await _test_helper_screens()
 	# Stop the music, or the engine reports it as a leak when quitting.
 	root.get_node("Save").music_on = false
 	root.get_node("Feedback").refresh_music()
@@ -237,17 +244,33 @@ func _test_run() -> void:
 
 	var run := GameState.new(5)
 	run.tray.assign([single, single, single])
-	check(not run.play(0, Vector2i(0, 0)).dealt, "no new pieces after the first drop")
-	check(run.play(0, Vector2i(3, 3)) == null, "an empty slot can't be played")
+	run.play(0, Vector2i(0, 0))
+	check(run.tray[0] != null and run.tray[0] != single and run.tray[1] == single and run.tray[2] == single, "a used piece is replaced at once, the others stay")
 	check(run.play(1, Vector2i(0, 0)) == null and run.tray[1] == single, "a refused piece stays in the tray")
-	run.play(1, Vector2i(1, 0))
-	check(run.play(2, Vector2i(2, 0)).dealt and run.tray.count(null) == 0, "3 new pieces after the third")
+
+	# On a crowded board most new pieces fit, but not all.
+	var crowded := Board.new()
+	_fill(crowded, Rect2i(0, 0, 8, 6))
+	var suited := 0
+	var plain := 0
+	for i in 600:
+		var helpful := Dealer.new(i)
+		var neutral := Dealer.new(i)
+		neutral.mercy_on = false
+		suited += 1 if crowded.fits_anywhere(helpful.deal_one(crowded, 0.5, [])) else 0
+		plain += 1 if crowded.fits_anywhere(neutral.deal_one(crowded, 0.5, [])) else 0
+	check(suited > plain + 60 and suited < 600, "new pieces suit the board (%d against %d of 600)" % [suited, plain])
+	var pair: Array[Piece] = [PieceLibrary.create("single_0", 0), PieceLibrary.create("single_0", 1)]
+	var tripled := false
+	for i in 300:
+		tripled = tripled or Dealer.new(i).deal_one(run.board, 0.0, pair).id == "single_0"
+	check(not tripled, "never 3 equal pieces after a refill")
 
 	# The move that fills the last hole clears first, so the run goes on.
 	run = GameState.new(5)
 	_fill(run.board, Rect2i(0, 0, 7, 8))
 	_fill(run.board, Rect2i(7, 0, 1, 7))
-	run.tray.assign([single, big, null])
+	run.tray.assign([single, big, big])
 	var last := run.play(0, Vector2i(7, 7))
 	check(last.lines.count() == 16 and last.cleared.size() == 64, "a full board clears completely")
 	check(not run.is_over, "game over is checked after clearing")
@@ -259,12 +282,12 @@ func _test_run() -> void:
 		for x in Board.SIZE:
 			if (x + y) % 2 == 0:
 				run.board.place(single, Vector2i(x, y))
-	run.tray.assign([single, big, null])
+	run.tray.assign([single, big, big])
+	_only_big_pieces(run)
 	run.play(0, Vector2i(1, 0))
 	check(run.is_over, "game over when nothing fits")
 
-	# Bot plays many random runs: a deal must always leave a legal move.
-	var stuck_after_deal := 0
+	# Random play ends sooner or later.
 	var finished := 0
 	for run_seed in 60:
 		run = GameState.new(run_seed)
@@ -274,14 +297,11 @@ func _test_run() -> void:
 			var move := _random_move(run, picker)
 			if move.is_empty():
 				break
-			var result := run.play(move[0], move[1])
-			if result.dealt and run.is_over:
-				stuck_after_deal += 1
+			run.play(move[0], move[1])
 			if run.is_over:
 				finished += 1
 				break
-	check(stuck_after_deal == 0, "a fresh deal always has a legal move")
-	check(finished > 0, "runs do end")
+	check(finished > 40, "runs do end")
 
 	var a := GameState.new(77)
 	var b := GameState.new(77)
@@ -289,6 +309,133 @@ func _test_run() -> void:
 	for slot in GameState.TRAY_SIZE:
 		same = same and a.tray[slot].cells == b.tray[slot].cells
 	check(same, "same seed gives the same pieces")
+
+
+## New pieces of this run are all 3x3.
+func _only_big_pieces(run: GameState) -> void:
+	for entry: PieceLibrary.Entry in PieceLibrary.entries():
+		run.dealer.family_weights[entry.family] = 1 if entry.family == "square3" else 0
+
+
+func _test_helpers() -> void:
+	var helpers := Helpers.new()
+	check(helpers.count("hint") == 3 and helpers.count("scissors") == 1, "a new player starts with 3 hints")
+	for i in 3:
+		helpers.use("hint")
+	check(helpers.count("hint") == 0 and not helpers.use("hint"), "an empty stock can't be used")
+	helpers.add_from_ad("hint")
+	helpers.add_from_ad("swap")
+	var copy := Helpers.from_dict(JSON.parse_string(JSON.stringify(helpers.to_dict())))
+	check(copy.count("hint") == 1 and copy.count("swap") == 2, "ads add up and the stock survives saving")
+
+	# Every shape turns inside the library and is back after 4 turns.
+	var turns_ok := true
+	for entry: PieceLibrary.Entry in PieceLibrary.entries():
+		var piece := entry.piece
+		for i in 4:
+			var turned := PieceLibrary.rotated(piece)
+			piece = piece if turned == null else turned
+		turns_ok = turns_ok and piece.id == entry.id
+	check(turns_ok and PieceLibrary.rotated(PieceLibrary.create("square2_0", 0)) == null, "4 turns bring a piece back, a square never turns")
+
+	var run := GameState.new(5)
+	run.tray[0] = PieceLibrary.create("line3_0", 2)
+	check(run.rotate(0) and run.tray[0].size == Vector2i(1, 3) and run.tray[0].color == 2, "rotate turns a tray piece")
+	# One free column of 3: lying down the piece would fit nowhere.
+	run = GameState.new(5)
+	for y in Board.SIZE:
+		for x in Board.SIZE:
+			if (x + y) % 2 == 0 and not (x == 0 and y < 3):
+				run.board.place(Piece.from_rows(["X"], 0), Vector2i(x, y))
+	var big := PieceLibrary.create("square3_0", 0)
+	run.tray.assign([PieceLibrary.create("line3_1", 0), big, big])
+	run.refresh_game_over()
+	check(not run.is_over and not run.rotate(0) and not run.is_over and run.tray[0].id == "line3_1", "rotate never ends the run")
+	run.swap()
+	check(not run.is_over and run.tray.count(null) == 0, "swap brings pieces that fit")
+
+	check(GameState.cut_area(Vector2i(0, 7)).has(Vector2i(0, 7)) and GameState.cut_area(Vector2i(0, 7)).has(Vector2i(2, 5)), "the cut stays on the board")
+	var level := _level({0: "PBWS....", 1: "L......K"}, [{"type": "obstacles", "target": 2}, {"type": "stars", "target": 1}])
+	run = GameState.new(level.run_seed, 0, level)
+	check(run.cut(Vector2i(5, 5)) == null, "cutting nothing is refused")
+	var result := run.cut(Vector2i(1, 1))
+	check(result.obstacles == [Vector2i(0, 0)] and run.board.hits_left(Vector2i(1, 0)) == 2 and run.board.get_cell(Vector2i(2, 0)) == Board.BLOCKED and run.board.get_cell(Vector2i(0, 1)) == Board.LOCKED, "scissors hit obstacles, but not weights and locks")
+	check(run.board.kind_at(Vector2i(3, 0)) == Board.Kind.STAR and run.pieces_used == 0 and run.scoring.score == 0, "an uncovered star stays, and it is no move")
+	run.board.place(Piece.from_rows(["X"], 0), Vector2i(3, 0))
+	run.cut(Vector2i(3, 1))
+	check(run.stars_collected == 1, "a covered star is collected")
+
+	run = GameState.new(9)
+	var move := SolverBot.new().best_move(run)
+	check(run.board.can_place(run.tray[move[0]], move[1]), "a hint is a legal move in Classic too")
+	check(load("res://scripts/ui/tutorial_panel.gd").topics_for(level) == ["helpers", "pin", "star", "box", "weight", "key"], "new things of a level are found")
+
+
+func _test_helper_screens() -> void:
+	var save: Node = root.get_node("Save")
+	var ads: Node = root.get_node("Ads")
+	save.helpers = Helpers.new()
+	save.classic_run = {}
+	save.seen.clear()
+	Session.mode = Session.CLASSIC
+	change_scene_to_file("res://scenes/game.tscn")
+	await create_timer(0.1).timeout
+	var game: Control = current_scene
+	check(game._tutorial.visible and save.seen == ["helpers"], "the helpers are explained once")
+	game._tutorial._show_next()
+	check(not game._tutorial.visible, "then the game goes on")
+	var bar_rect: Rect2 = game._bar.get_global_rect()
+	for button: Control in game._bar.get_children():
+		bar_rect = bar_rect.merge(button.get_global_rect())
+	check(bar_rect.position.y >= game._tray_rect.end.y and bar_rect.end.y < ads._box.position.y - 20.0, "the buttons sit between the tray and the banner")
+
+	game._use_helper("hint")
+	game._use_helper("hint")
+	check(game._board_view._hint_piece != null and save.helpers.count("hint") == 2, "the same hint costs only once")
+	game._use_helper("swap")
+	check(save.helpers.count("swap") == 0 and game._board_view._hint_piece == null, "swap uses one and clears the hint")
+	game._use_helper("swap")
+	check(game._help_panel.visible, "an empty helper opens the panel")
+	await game._help_panel._watch_ad("swap")
+	await game._help_panel._watch_ad("swap")
+	check(save.helpers.count("swap") == 2, "two ads give two")
+	game._help_panel.hide()
+
+	game.state.tray[1] = PieceLibrary.create("line4_0", 1)
+	game._show_tray()
+	game._use_helper("rotate")
+	_touch(0, game._slot_rect(1).get_center(), true)
+	_touch(0, game._slot_rect(1).get_center(), false)
+	check(game.state.tray[1].id == "line4_1" and save.helpers.count("rotate") == 0 and game._tool == "", "tapping a piece turns it")
+	_fill(game.state.board, Rect2i(0, 0, 3, 3))
+	game._use_helper("scissors")
+	var spot: Vector2 = game._board_view.position + Vector2(1.5, 1.5) * game._board_view.cell_size
+	_touch(0, spot, true)
+	check(game._board_view._highlight.size() == 9, "the cut area is shown first")
+	_touch(0, spot, false)
+	check(game.state.board.is_empty() and save.helpers.count("scissors") == 0, "scissors cut 3x3 cells")
+
+	# A loss shows an ad, then the panel. Not right after a rewarded ad.
+	var shown: int = ads.interstitials_shown
+	game.state.is_over = true
+	game._show_game_over()
+	await create_timer(0.9).timeout
+	check(ads.interstitials_shown == shown and game._over_panel.visible, "no ad right after a rewarded one")
+	ads._last_rewarded_ms = -1000000
+	game._new_run()
+	game.state.is_over = true
+	game._show_game_over()
+	await create_timer(0.9).timeout
+	check(ads.interstitials_shown == shown + 1 and game._over_panel.visible and game._over_help.visible, "every loss shows an ad, then the panel")
+	await game._help_after_ad()
+	check(not game.state.is_over and game.state.was_helped and not game._over_panel.visible, "a second chance in Classic")
+	ads._last_rewarded_ms = -1000000
+	ads.ads_removed = true
+	await ads.show_interstitial("loss")
+	ads.ads_removed = false
+	check(ads.interstitials_shown == shown + 1, "remove ads stops these ads")
+	save.classic_run = {}
+	save.seen.assign(ALL_TOPICS)
 
 
 func _random_move(run: GameState, picker: RandomNumberGenerator) -> Array:
@@ -402,6 +549,7 @@ func _test_resume() -> void:
 
 ## Plays the real scene with simulated fingers.
 func _test_dragging() -> void:
+	root.get_node("Save").seen.assign(ALL_TOPICS)
 	var game: Control = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -429,7 +577,7 @@ func _test_dragging() -> void:
 	check(game._finger == 0 and game._held == 0, "second finger is ignored")
 	_touch(0, aim, false)
 	check(run.board.get_cell(Vector2i(3, 4)) == 0 and run.board.get_cell(Vector2i(4, 6)) == 0, "piece lands on the ghost")
-	check(view._ghost_piece == null and not held.visible, "ghost and tray piece disappear")
+	check(view._ghost_piece == null and held.visible and held.piece == run.tray[0], "the ghost disappears and a new piece comes")
 
 	# Square onto the L: refused.
 	held = game._piece_views[1]
@@ -470,7 +618,8 @@ func _test_dragging() -> void:
 		for x in Board.SIZE:
 			if (x + y) % 2 == 0:
 				run.board.place(Piece.from_rows(["X"], 0), Vector2i(x, y))
-	run.tray.assign([Piece.from_rows(["X"], 0), big, null])
+	run.tray.assign([Piece.from_rows(["X"], 0), big, big])
+	_only_big_pieces(run)
 	game.start_state(run)
 	check(game._piece_views[1].modulate.a < 0.5 and game._piece_views[0].modulate.a == 1.0, "only the piece that can't fit is dimmed")
 	var spot := _finger_for(game, run.tray[0], Vector2i(1, 0))
@@ -520,27 +669,23 @@ func _test_daily_logic() -> void:
 	var copy := Daily.from_dict(JSON.parse_string(JSON.stringify(daily.to_dict())))
 	check(JSON.stringify(copy.to_dict()) == JSON.stringify(daily.to_dict()), "daily progress survives saving")
 
-	# Two players place pieces differently but are dealt the same trays, except
-	# when the fairness rule must redraw for a crowded board.
+	# Two players place pieces differently but get the same pieces, one by one.
 	var different := 0
 	var compared := 0
 	for i in 20:
-		var a := GameState.new(20270101 + i, 20270101 + i)
-		var b := GameState.new(20270101 + i, 20270101 + i)
-		var pick_a := RandomNumberGenerator.new()
-		var pick_b := RandomNumberGenerator.new()
-		pick_a.seed = i
-		pick_b.seed = i + 1000
-		while not a.is_over and not b.is_over:
-			if a.dealer.trays_dealt == b.dealer.trays_dealt and a.tray.count(null) == 0 and b.tray.count(null) == 0:
-				compared += 1
-				if _tray_ids(a.tray) != _tray_ids(b.tray):
-					different += 1
-			for pair: Array in [[a, pick_a], [b, pick_b]]:
-				var move := _random_move(pair[0], pair[1])
-				if not move.is_empty():
-					pair[0].play(move[0], move[1])
-	check(compared > 60 and different <= compared / 20, "daily pieces are the same for everyone (%d of %d differ)" % [different, compared])
+		var lists: Array[Array] = [[], []]
+		for player in 2:
+			var run := GameState.new(20270101 + i, 20270101 + i)
+			var picker := RandomNumberGenerator.new()
+			picker.seed = i + player * 1000
+			while not run.is_over:
+				var move := _random_move(run, picker)
+				run.play(move[0], move[1])
+				lists[player].append(run.tray[move[0]].id)
+		for n in mini(lists[0].size(), lists[1].size()):
+			compared += 1
+			different += 1 if lists[0][n] != lists[1][n] else 0
+	check(compared > 200 and different <= compared / 20, "daily pieces are the same for everyone (%d of %d differ)" % [different, compared])
 
 
 func _level(rows: Dictionary, goals: Array) -> Level:
@@ -737,10 +882,10 @@ func _test_journey_screens() -> void:
 
 	game.state.is_over = true
 	game._show_game_over()
-	await create_timer(0.8).timeout
+	await create_timer(0.9).timeout
 	check(game._end_panel.visible, "the fail panel is shown")
 	game._help_after_ad()
-	await create_timer(2.2).timeout
+	await create_timer(0.3).timeout
 	check(game.state.was_helped and not game.state.is_over and not game._end_panel.visible, "help after the ad goes on with the level")
 	Session.mode = Session.CLASSIC
 
@@ -780,7 +925,7 @@ func _test_daily_screens() -> void:
 	await create_timer(0.1).timeout
 	check(current_scene._play.text == "DAILY_EXTRA", "then an extra attempt is offered")
 	current_scene._on_play()
-	await create_timer(2.2).timeout
+	await create_timer(0.3).timeout
 	check(current_scene._play.text == "DAILY_PLAY" and save.daily.attempts_left(Daily.today()) == 1, "the rewarded ad gives one attempt")
 	save.daily.start_attempt(Daily.today())
 	current_scene._refresh()

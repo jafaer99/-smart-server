@@ -1,13 +1,12 @@
 class_name SolverBot
 extends RefCounted
-## Plays Journey levels to check that they can be won. For each tray it tries
-## the pieces in every order, keeping only the few best boards after each piece.
-##
-## The board is kept as 64-bit numbers, one bit per cell (bit = y * 8 + x),
-## which makes thousands of tries per second possible on a phone.
+## Finds good moves: for checking that Journey levels can be won, and for the
+## player's hints. It looks a few pieces ahead, keeping only the best boards.
 
 ## Boards kept after each piece.
 const BEAM := 4
+## Pieces to look ahead. Not all 3: every piece placed brings a new one.
+const DEPTH := 2
 ## Random part of every try, so two runs are not the same.
 const NOISE := 1.5
 
@@ -21,15 +20,6 @@ const W_COLLECT := 12.0
 
 const NOT_LAST_COLUMN := 0x7F7F7F7F7F7F7F7F
 const NOT_LAST_ROW := 0x00FFFFFFFFFFFFFF
-
-
-## All ways to put one piece on the board.
-class Placements:
-	extends RefCounted
-	var masks: PackedInt64Array = PackedInt64Array()
-	var origins: Array[Vector2i] = []
-	## Lines that the piece touches, as indexes into _lines.
-	var lines: Array[PackedInt32Array] = []
 
 
 class Node64:
@@ -46,88 +36,48 @@ class Node64:
 	var score: float
 	## Slots already used, one bit each.
 	var used: int
-	var moves: Array = []
+	var first_move: Array = []
 
-
-## Rows 0 to 7, then columns 0 to 7.
-static var _lines: PackedInt64Array = PackedInt64Array()
-static var _placements: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
-
-
-## Call once on the main thread before a bot runs on another one.
-static func prepare() -> void:
-	if not _lines.is_empty():
-		return
-	var lines := PackedInt64Array()
-	for y in Board.SIZE:
-		lines.append(0xFF << (y * 8))
-	for x in Board.SIZE:
-		var column := 0
-		for y in Board.SIZE:
-			column |= 1 << (y * 8 + x)
-		lines.append(column)
-	for entry: PieceLibrary.Entry in PieceLibrary.entries():
-		_placements[entry.id] = _find_placements(entry.piece)
-	_lines = lines
-
-
-static func _find_placements(piece: Piece) -> Placements:
-	var result := Placements.new()
-	for y in Board.SIZE - piece.size.y + 1:
-		for x in Board.SIZE - piece.size.x + 1:
-			var mask := 0
-			for cell: Vector2i in piece.cells:
-				mask |= 1 << ((y + cell.y) * 8 + x + cell.x)
-			var touched := PackedInt32Array()
-			for i in piece.size.y:
-				touched.append(y + i)
-			for i in piece.size.x:
-				touched.append(8 + x + i)
-			result.masks.append(mask)
-			result.origins.append(Vector2i(x, y))
-			result.lines.append(touched)
-	return result
 
 
 ## Plays the whole level. Returns the number of pieces used, or 0 for a loss.
 ## Runs longer than max_pieces count as lost. The level's own limit is obeyed.
 func play_level(level: Level, bot_seed: int, max_pieces: int) -> int:
-	prepare()
 	_rng.seed = StableHash.of_ints([level.id, bot_seed])
 	var state := GameState.new(level.run_seed, 0, level)
 	while not state.is_over and state.pieces_used < max_pieces:
-		for move: Array in best_moves(state):
-			state.play(move[0], move[1])
-			if state.is_over:
-				break
+		var move := best_move(state)
+		state.play(move[0], move[1])
 	return state.pieces_used if state.is_won else 0
 
 
-## The moves for the current tray, each [slot, origin].
-func best_moves(state: GameState) -> Array:
-	var line_weight := W_LINE
-	for goal: Dictionary in state.level.goals:
-		if goal["type"] in ["lines", "chain", "score"]:
-			line_weight = W_LINE_GOAL
+## The best move now: [slot, origin]. Empty if nothing fits.
+func best_move(state: GameState) -> Array:
+	BitBoard.prepare()
+	var line_weight := W_LINE_GOAL if state.level == null else W_LINE
+	if state.level != null:
+		for goal: Dictionary in state.level.goals:
+			if goal["type"] in ["lines", "chain", "score"]:
+				line_weight = W_LINE_GOAL
 	var root := _read(state)
 	# Lines through something that still has to be cleared.
 	var wanted := root.hit_1 | root.stars | root.keys
 	var target_lines := 0
-	for line: int in _lines:
+	for line: int in BitBoard.lines:
 		if line & wanted != 0 and line & root.locked == 0:
 			target_lines |= line
 
 	var beam: Array[Node64] = [root]
-	for depth in GameState.TRAY_SIZE:
+	for depth in DEPTH:
 		var next: Array[Node64] = []
 		for node: Node64 in beam:
 			_expand(node, state.tray, next, line_weight, target_lines)
 		if next.is_empty():
 			break
 		beam = next
-	return beam[0].moves
+	return beam[0].first_move
 
 
 func _read(state: GameState) -> Node64:
@@ -171,7 +121,7 @@ func _expand(node: Node64, tray: Array[Piece], best: Array[Node64], line_weight:
 		if piece == null or node.used & (1 << slot) != 0 or done_ids.has(piece.id):
 			continue
 		done_ids.append(piece.id)
-		var places: Placements = _placements[piece.id]
+		var places: BitBoard.Placements = BitBoard.placements[piece.id]
 		for i in places.masks.size():
 			var mask := places.masks[i]
 			if taken & mask != 0:
@@ -179,8 +129,8 @@ func _expand(node: Node64, tray: Array[Piece], best: Array[Node64], line_weight:
 			var filled := node.filled | mask
 			var cleared := 0
 			var count := 0
-			for line: int in places.lines[i]:
-				var line_mask := _lines[line]
+			for line: int in places.touched[i]:
+				var line_mask := BitBoard.lines[line]
 				if filled & line_mask == line_mask:
 					cleared |= line_mask
 					count += 1
@@ -188,13 +138,13 @@ func _expand(node: Node64, tray: Array[Piece], best: Array[Node64], line_weight:
 			if count > 0:
 				var hit := cleared & node.hit_1
 				filled &= ~(cleared & ~(hit & node.hit_2))
-				gain += line_weight * count + W_HIT * _count(hit) \
-					+ W_COLLECT * _count(cleared & (node.stars | node.keys))
+				gain += line_weight * count + W_HIT * BitBoard.count(hit) \
+					+ W_COLLECT * BitBoard.count(cleared & (node.stars | node.keys))
 			var score := gain + _rng.randf() * NOISE \
-				- W_FILLED * _count(filled) \
-				- W_EDGES * _count((filled ^ (filled >> 1)) & NOT_LAST_COLUMN) \
-				- W_EDGES * _count((filled ^ (filled >> 8)) & NOT_LAST_ROW) \
-				+ W_TARGET_LINES * _count(filled & target_lines)
+				- W_FILLED * BitBoard.count(filled) \
+				- W_EDGES * BitBoard.count((filled ^ (filled >> 1)) & NOT_LAST_COLUMN) \
+				- W_EDGES * BitBoard.count((filled ^ (filled >> 8)) & NOT_LAST_ROW) \
+				+ W_TARGET_LINES * BitBoard.count(filled & target_lines)
 			if best.size() == BEAM and score <= best[BEAM - 1].score:
 				continue
 			_insert(best, _child(node, slot, places.origins[i], filled, cleared, gain, score))
@@ -212,8 +162,7 @@ func _child(node: Node64, slot: int, origin: Vector2i, filled: int, cleared: int
 	child.gain = gain
 	child.score = score
 	child.used = node.used | (1 << slot)
-	child.moves = node.moves.duplicate()
-	child.moves.append([slot, origin])
+	child.first_move = node.first_move if node.used != 0 else [slot, origin]
 	return child
 
 
@@ -224,11 +173,3 @@ func _insert(best: Array[Node64], child: Node64) -> void:
 	best.insert(at, child)
 	if best.size() > BEAM:
 		best.pop_back()
-
-
-## Number of 1 bits.
-static func _count(bits: int) -> int:
-	bits -= (bits >> 1) & 0x5555555555555555
-	bits = (bits & 0x3333333333333333) + ((bits >> 2) & 0x3333333333333333)
-	bits = (bits + (bits >> 4)) & 0x0F0F0F0F0F0F0F0F
-	return (bits * 0x0101010101010101) >> 56

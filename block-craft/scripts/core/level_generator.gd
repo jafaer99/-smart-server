@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Raise this when the generator or the bot changes. Levels that a player has
 ## already reached are stored, so a new version never changes them.
-const VERSION := 1
+const VERSION := 2
 
 const UNLOCKS := {
 	"lines": 6, "pin": 11, "star": 26, "tape": 51, "box": 101, "weight": 151,
@@ -216,9 +216,9 @@ static func _pick_goals(rng: RandomNumberGenerator, level: Level, n: int, streng
 		var target := 0
 		match type:
 			"score":
-				target = roundi((120 + 1100 * strength) * part / 10.0) * 10
+				target = roundi((150 + 1500 * strength) * part / 10.0) * 10
 			"lines":
-				target = roundi((5 + 21 * strength) * part)
+				target = roundi((5 + 27 * strength) * part)
 			"chain":
 				target = 3 + roundi(5 * strength * part)
 		level.goals.append({"type": type, "target": target})

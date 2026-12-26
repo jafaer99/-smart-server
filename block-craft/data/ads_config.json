@@ -1,5 +1,8 @@
 {
 	"banner_enabled": true,
 	"banner_width_dp": 320,
-	"banner_height_dp": 50
+	"banner_height_dp": 50,
+	"interstitial_after_loss": true,
+	"interstitial_after_win": true,
+	"interstitial_seconds_after_rewarded": 30
 }

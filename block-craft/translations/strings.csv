@@ -70,13 +70,39 @@ GOAL_obstacles,Remove %d obstacles,العوائق المطلوب إزالتها:
 GOAL_chain,Reach chain x%d,أوصل السلسلة إلى x%d
 GOAL_WORD_score,Points,نقاط
 GOAL_WORD_chain,Chain,السلسلة
-HINT_PIN,Clear a row or column through a pin to remove it.,امسح صفًا أو عمودًا يمر بالدبوس لتزيله.
+HINT_pin,Clear a row or column through a pin to remove it.,امسح صفًا أو عمودًا يمر بالدبوس لتزيله.
 PIECE_LIMIT,Pieces allowed: %d,القطع المسموحة: %d
 PIECES_LEFT,Pieces left: %d,القطع الباقية: %d
 OUT_OF_PIECES,Out of pieces,انتهت القطع
-HINT_BOX,A box must be cleared three times.,الصندوق يحتاج ثلاث مسحات.
-HINT_WEIGHT,A paperweight never moves. It counts as a filled cell.,الثقل لا يتحرك أبدًا ويُحسب خانة ممتلئة.
-HINT_KEY,Collect the key to open the locks.,اجمع المفتاح لتفتح الأقفال.
-HINT_TAPE,Tape must be cleared twice.,الشريط اللاصق يحتاج مسحتين.
-HINT_STAR,"Fill a star's cell, then clear its row or column.",املأ خانة النجمة ثم امسح صفها أو عمودها.
+HINT_box,A box must be cleared three times.,الصندوق يحتاج ثلاث مسحات.
+HINT_weight,A paperweight never moves. It counts as a filled cell.,الثقل لا يتحرك أبدًا ويُحسب خانة ممتلئة.
+HINT_key,Collect the key to open the locks.,اجمع المفتاح لتفتح الأقفال.
+HINT_tape,Tape must be cleared twice.,الشريط اللاصق يحتاج مسحتين.
+HINT_star,"Fill a star's cell, then clear its row or column.",املأ خانة النجمة ثم امسح صفها أو عمودها.
 TEST_SKIP,Test: skip 50 levels,تجربة: تخطي 50 مرحلة
+HELPERS,Helpers,وسائل المساعدة
+HELPER_hint,Hint,تلميح
+HELPER_rotate,Rotate,تدوير
+HELPER_swap,Swap,تبديل
+HELPER_scissors,Scissors,مقص
+ABOUT_hint,Shows a good place for a piece,يريك مكانًا مناسبًا لقطعة
+ABOUT_rotate,Turns one of the 3 pieces,يدوّر قطعة من الثلاث
+ABOUT_swap,Changes all 3 pieces,يبدّل القطع الثلاث
+ABOUT_scissors,Cuts 3x3 cells out of the board,يقص مربع 3×3 من اللوحة
+ONE_MORE_AD,+1 (ad),‎+1 (إعلان)
+CHOOSE_rotate,Tap a piece to turn it,اضغط على قطعة لتدويرها
+CHOOSE_scissors,Choose where to cut,اختر مكان القص على اللوحة
+GOT_IT,Got it,فهمت
+LEARN_helpers,Need help?,تحتاج مساعدة؟
+LEARN_pin,New: pin,جديد: الدبوس
+LEARN_star,New: star,جديد: النجمة
+LEARN_tape,New: tape,جديد: الشريط اللاصق
+LEARN_box,New: cardboard box,جديد: الصندوق
+LEARN_weight,New: paperweight,جديد: الثقل
+LEARN_key,New: lock and key,جديد: القفل والمفتاح
+LEARN_limit,New: limited pieces,جديد: عدد قطع محدود
+LEARN_chain,New: chain goal,جديد: هدف السلسلة
+HINT_helpers,"Use the buttons below the pieces when you are stuck. The + button gives you more.",استخدم الأزرار تحت القطع عندما تحتار. وزر + يعطيك المزيد.
+HINT_limit,Reach the goal before your pieces run out.,حقق الهدف قبل أن تنتهي قطعك.
+HINT_chain,Clear lines in moves close together to grow the chain.,امسح خطوطًا في حركات متقاربة لتكبر السلسلة.
+TEST_INTERSTITIAL,Test ad...,إعلان تجريبي...

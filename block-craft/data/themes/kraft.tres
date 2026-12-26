@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PaperTheme" load_steps=17 format=3]
+[gd_resource type="Resource" script_class="PaperTheme" load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/paper_theme.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/grain.png" id="2"]
@@ -16,6 +16,10 @@
 [ext_resource type="Texture2D" path="res://assets/art/weight.png" id="14"]
 [ext_resource type="Texture2D" path="res://assets/art/lock.png" id="15"]
 [ext_resource type="Texture2D" path="res://assets/art/key.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_hint.png" id="17"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_rotate.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_swap.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/art/icon_scissors.png" id="20"]
 
 [resource]
 script = ExtResource("1")
@@ -39,3 +43,4 @@ boxes = Array[Texture2D]([ExtResource("11"), ExtResource("12"), ExtResource("13"
 weight = ExtResource("14")
 lock = ExtResource("15")
 key = ExtResource("16")
+helper_icons = Array[Texture2D]([ExtResource("17"), ExtResource("18"), ExtResource("19"), ExtResource("20")])

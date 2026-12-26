@@ -31,9 +31,9 @@ static func target_score() -> int:
 	return int(_setting("target_score", 2000))
 
 
-## Trays until the piece weights reach the "late" column.
-static func trays_to_late() -> int:
-	return maxi(1, int(_setting("trays_to_late", 30)))
+## Deals until the piece weights reach the "late" column.
+static func deals_to_late() -> int:
+	return maxi(1, int(_setting("deals_to_late", 90)))
 
 
 static func _setting(key: String, fallback: Variant) -> Variant:

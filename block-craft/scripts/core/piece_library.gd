@@ -45,6 +45,20 @@ static func create(id: String, color: int) -> Piece:
 	return null
 
 
+## The piece turned a quarter to the right, or null if that looks the same.
+static func rotated(piece: Piece) -> Piece:
+	var turned: Array[Vector2i] = []
+	for cell: Vector2i in piece.cells:
+		turned.append(Vector2i(piece.size.y - 1 - cell.y, cell.x))
+	for entry: Entry in entries():
+		var same := entry.piece.cells.size() == turned.size()
+		for cell: Vector2i in entry.piece.cells:
+			same = same and turned.has(cell)
+		if same:
+			return null if entry.id == piece.id else entry.piece.with_color(piece.color)
+	return null
+
+
 static func _load() -> void:
 	if not _entries.is_empty():
 		return

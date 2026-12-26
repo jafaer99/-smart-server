@@ -43,8 +43,8 @@ func open(id: int, has_run: bool) -> void:
 			column.add_child(GoalRow.new(goal, level))
 		if level.piece_limit > 0:
 			_add_label(column, tr("PIECE_LIMIT") % level.piece_limit, 34, Paper.theme.pieces[0].darkened(0.15))
-		for hint: Array in [[Board.Kind.KEY, "HINT_KEY"], [Board.Kind.WEIGHT, "HINT_WEIGHT"],
-				[Board.Kind.BOX, "HINT_BOX"], [Board.Kind.TAPE, "HINT_TAPE"], [Board.Kind.PIN, "HINT_PIN"], [Board.Kind.STAR, "HINT_STAR"]]:
+		for hint: Array in [[Board.Kind.KEY, "HINT_key"], [Board.Kind.WEIGHT, "HINT_weight"],
+				[Board.Kind.BOX, "HINT_box"], [Board.Kind.TAPE, "HINT_tape"], [Board.Kind.PIN, "HINT_pin"], [Board.Kind.STAR, "HINT_star"]]:
 			if level.kinds.has(hint[0]):
 				var text := _add_label(column, hint[1], 26, Color(Paper.theme.card_text, 0.7))
 				text.custom_minimum_size.x = 480

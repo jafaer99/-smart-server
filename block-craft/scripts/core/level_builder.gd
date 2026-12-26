@@ -4,7 +4,7 @@ extends RefCounted
 ## and the level is kept if it can be won and is about as hard as it should be.
 
 ## Longer runs count as lost, so no level drags on.
-const MAX_PIECES := 75
+const MAX_PIECES := 90
 ## Shorter levels are over before they start.
 const MIN_PIECES := 8
 const BAND := 0.15
@@ -23,7 +23,7 @@ class Result:
 
 ## The share of runs the bot should win at this difficulty.
 static func wanted_rate(difficulty: float) -> float:
-	return clampf(1.12 - 0.72 * difficulty, 0.4, 1.0)
+	return clampf(1.1 - 0.4 * difficulty, 0.7, 1.0)
 
 
 ## Returns null only if stopped early by should_stop.
