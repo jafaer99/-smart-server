@@ -14,7 +14,9 @@ func _title_text() -> String:
 
 func _build() -> void:
 	var colors := Paper.theme.pieces
-	if not Save.ads_removed:
+	if not Save.ads_removed and not Store.can_buy():
+		pass
+	elif not Save.ads_removed:
 		var price: String = Store.price if not Store.price.is_empty() else "BUY"
 		_add_card(_badge(UiKit.icon("no_ads"), colors[0]), "REMOVE_ADS", "ABOUT_REMOVE_ADS",
 			_small_button(price, colors[2], Store.buy))
@@ -25,7 +27,7 @@ func _build() -> void:
 		_add_card(_badge(UiKit.icon("no_ads"), colors[5]), "ADS_REMOVED", "THANK_YOU", null)
 	var per_ad := int(Economy.config()["buttons_per_ad"])
 	_add_card(UiKit.picture("coin", 92), "FREE_BUTTONS", "",
-		_small_button("\u200e+%d (%s)" % [per_ad, tr("AD")], colors[1], _watch_for_buttons.bind(per_ad)))
+		_small_button("\u200e+%d" % per_ad, colors[1], _watch_for_buttons.bind(per_ad), "ad"))
 
 	_add_heading("THEMES")
 	for id: String in Paper.THEMES:
@@ -41,7 +43,7 @@ func _build() -> void:
 			_price_button(Economy.price(name), _buy.bind(name)))
 	_add_card(_badge(UiKit.icon("shield"), colors[3]), "%s: %d" % [tr("SHIELD"), Save.daily.shields], "ABOUT_SHIELD",
 		_price_button(Economy.price("shield"), _buy.bind("shield")))
-	if not Save.ads_removed:
+	if not Save.ads_removed and Store.can_buy():
 		var restore := UiKit.button("RESTORE", Paper.theme.pieces[3], 28)
 		restore.pressed.connect(Store.restore)
 		_list.add_child(restore)

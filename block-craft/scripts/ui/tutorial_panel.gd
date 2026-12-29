@@ -9,7 +9,7 @@ const KINDS := {
 }
 
 var _waiting: Array[String] = []
-var _shade: Control
+var _window: PaperWindow
 
 
 func _ready() -> void:
@@ -45,33 +45,20 @@ func show_new(level: Level) -> void:
 
 
 func _show_next() -> void:
-	if _shade != null:
-		_shade.queue_free()
-		_shade = null
+	if _window != null:
+		_window.queue_free()
+		_window = null
 	visible = not _waiting.is_empty()
 	if not visible:
 		return
 	var topic: String = _waiting.pop_front()
 	Save.seen.append(topic)
 	Save.write()
-	var made := UiKit.overlay(true)
-	_shade = made[0]
-	add_child(_shade)
-	_shade.show()
-	var column: VBoxContainer = made[1]
-	_add_label(column, "LEARN_" + topic, 48, Paper.theme.card_text)
-	column.add_child(DemoView.new(topic))
-	var text := _add_label(column, "HINT_" + topic, 32, Paper.theme.card_text)
+	_window = PaperWindow.new("LEARN_" + topic)
+	_window.closed.connect(_show_next)
+	add_child(_window)
+	_window.card.add_child(DemoView.new(topic))
+	var text := _window.add_text("HINT_" + topic, 32)
 	text.custom_minimum_size.x = 520
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var ok := UiKit.button("GOT_IT", Paper.theme.pieces[2], 42)
-	ok.custom_minimum_size = Vector2(520, 104)
-	ok.pressed.connect(_show_next)
-	column.add_child(ok)
-
-
-func _add_label(column: VBoxContainer, text: String, font_size: int, color: Color) -> Label:
-	var result := UiKit.label(text, font_size, color)
-	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(result)
-	return result
+	_window.add_button("GOT_IT", Paper.theme.pieces[2], _show_next)

@@ -90,6 +90,7 @@ func _start_if_allowed() -> void:
 	listener.on_initialization_complete = func(_status: InitializationStatus) -> void:
 		_load("rewarded")
 		_load("interstitial")
+		_load("app_open")
 		_refresh_banner()
 	MobileAds.initialize(listener)
 
@@ -177,7 +178,7 @@ func hurry(kind: String) -> void:
 
 
 func _load(kind: String) -> void:
-	if not _started or _ads.has(kind) or _loaders.has(kind):
+	if not _started or _ads.has(kind) or _loaders.has(kind) or _ids.get(kind, "") == "":
 		return
 	var on_loaded := func(ad: Object) -> void:
 		_loaders.erase(kind)
@@ -193,6 +194,12 @@ func _load(kind: String) -> void:
 		callback.on_ad_loaded = on_loaded
 		callback.on_ad_failed_to_load = on_failed
 		_loaders[kind] = RewardedAdLoader.new()
+		_loaders[kind].load(_ids[kind], AdRequest.new(), callback)
+	elif kind == "app_open":
+		var callback := AppOpenAdLoadCallback.new()
+		callback.on_ad_loaded = on_loaded
+		callback.on_ad_failed_to_load = on_failed
+		_loaders[kind] = AppOpenAdLoader.new()
 		_loaders[kind].load(_ids[kind], AdRequest.new(), callback)
 	else:
 		var callback := InterstitialAdLoadCallback.new()

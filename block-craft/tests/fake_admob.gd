@@ -114,18 +114,19 @@ var messages := Messages.new()
 var banner := Banner.new()
 var rewarded := FullScreen.new("on_rewarded_ad")
 var interstitial := FullScreen.new("on_interstitial_ad")
+var app_open := FullScreen.new("on_app_open_ad")
 
 
 func install() -> void:
 	messages.consent = consent
 	var names := {"": ads, "ConsentInformation": consent, "UserMessagingPlatform": messages, "AdView": banner,
-		"RewardedAd": rewarded, "InterstitialAd": interstitial}
+		"RewardedAd": rewarded, "InterstitialAd": interstitial, "AppOpenAd": app_open}
 	for name: String in names:
 		Engine.register_singleton("PoingGodotAdMob" + name, names[name])
 
 
 func remove() -> void:
-	for name: String in ["", "ConsentInformation", "UserMessagingPlatform", "AdView", "RewardedAd", "InterstitialAd"]:
+	for name: String in ["", "ConsentInformation", "UserMessagingPlatform", "AdView", "RewardedAd", "InterstitialAd", "AppOpenAd"]:
 		Engine.unregister_singleton("PoingGodotAdMob" + name)
-	for part: Object in [ads, consent, messages, banner, rewarded, interstitial]:
+	for part: Object in [ads, consent, messages, banner, rewarded, interstitial, app_open]:
 		part.free()

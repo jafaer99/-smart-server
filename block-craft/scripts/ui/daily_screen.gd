@@ -75,12 +75,14 @@ func _refresh() -> void:
 	if daily.attempts_left(_day) < Daily.FREE_ATTEMPTS or daily.best_today > 0:
 		_info.text += "  •  " + tr("DAILY_BEST") % daily.best_today
 	_play.disabled = false
+	UiKit.set_icon(_play, "")
 	if not Save.daily_run.is_empty():
 		_play.text = "CONTINUE"
 	elif daily.attempts_left(_day) > 0:
 		_play.text = "DAILY_PLAY"
 	elif daily.can_add_extra(_day):
 		_play.text = "DAILY_EXTRA"
+		UiKit.set_icon(_play, "ad")
 	else:
 		_play.text = "DAILY_TOMORROW"
 		_play.disabled = true

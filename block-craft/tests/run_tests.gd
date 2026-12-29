@@ -30,6 +30,7 @@ func _initialize() -> void:
 		_test_run()
 		_test_helpers()
 		_test_economy()
+		_test_missions()
 		_test_saving()
 		_test_daily_logic()
 		_test_journey_logic()
@@ -483,6 +484,35 @@ func _test_economy() -> void:
 		check(absf(shown.text.get_luminance() - shown.background.get_luminance()) > 0.4, "theme %s has readable text" % id)
 
 
+func _test_missions() -> void:
+	var seen_stats: Dictionary = {}
+	var fine := true
+	for i in 60:
+		var day := Daily.add_days(20270101, i)
+		var list := Missions.of_day(day)
+		var names: Dictionary = {}
+		for mission: Dictionary in list:
+			names[mission["stat"]] = true
+			seen_stats[mission["stat"]] = true
+		fine = fine and names.size() == 3 and list == Missions.of_day(day)
+	check(fine, "every day has three different missions, always the same for one day")
+	check(seen_stats.size() == 6 and Missions.of_day(20270101) != Missions.of_day(20270102), "the missions change with the day")
+	check(Missions.reward() == 10, "a mission gives 10 Buttons")
+	var missions := Missions.new()
+	missions.roll(20270101)
+	var first: Dictionary = missions.today()[0]
+	var second: Dictionary = missions.today()[1]
+	check(missions.claim(first) == 0 and not missions.has_reward(), "nothing is paid before the target")
+	check(missions.raise_to(first["stat"], first["target"]) and not missions.add(first["stat"]), "finishing is reported once")
+	check(missions.has_reward() and missions.claim(first) == 10 and missions.claim(first) == 0, "and paid once")
+	missions.add(second["stat"], second["target"])
+	var copy := Missions.from_dict(JSON.parse_string(JSON.stringify(missions.to_dict())))
+	check(copy.to_dict() == missions.to_dict() and copy.claimed.size() == 1, "missions survive saving")
+	check(Missions.from_dict({"day": "x", "done": 3, "claimed": 1}).day == 0, "damaged missions are repaired")
+	check(missions.roll(20261230) == 0 and missions.day == 20270101, "turning the clock back changes nothing")
+	check(missions.roll(20270102) == 10 and missions.done.is_empty() and missions.claimed.is_empty(), "a new day pays what was not taken and starts again")
+
+
 func _open(scene: String) -> Control:
 	change_scene_to_file("res://scenes/%s.tscn" % scene)
 	await create_timer(0.1).timeout
@@ -504,6 +534,18 @@ func _test_money_screens() -> void:
 	check(menu._has_news(menu._trophies) and not menu._has_news(menu._gift), "a dot shows waiting rewards")
 	menu = await _open("menu")
 	check(not menu._gift_panel.visible, "the gift stays closed after it was taken")
+	var money: int = save.economy.buttons
+	var mission: Dictionary = save.missions.today()[0]
+	save.count_mission(mission["stat"], mission["target"])
+	check(menu._has_news(menu._missions), "a dot shows a finished mission")
+	menu._missions_panel.open()
+	menu._missions_panel._claim(mission)
+	check(save.economy.buttons == money + 10 and not menu._has_news(menu._missions), "a mission is paid in the menu")
+	await process_frame
+	await process_frame
+	menu._missions_panel._window.closed.emit()
+	check(not menu._missions_panel.visible, "the X closes the window")
+	save.economy.buttons = money
 	var list := await _open("achievements")
 	list._claim({"stat": "best", "target": 2000, "reward": 40})
 	list._claim({"stat": "best", "target": 2000, "reward": 40})
@@ -681,7 +723,8 @@ func _test_real_ads() -> void:
 	fake.install()
 	fake.consent.offline = true
 	fake.banner.offline = true
-	ads.hide_banner()
+	await _open("menu")
+	(current_scene as Control)._gift_panel.hide()
 	ads.use_backend(load("res://scripts/services/admob_backend.gd").new())
 	await create_timer(0.1).timeout
 	check(fake.rewarded.loads == 0 and fake.ads.configured.is_empty(), "no ad before the consent is known")
@@ -689,6 +732,8 @@ func _test_real_ads() -> void:
 	fake.consent.offline = false
 	ads.backend.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	await create_timer(0.1).timeout
+	await create_timer(0.3).timeout
+	check(fake.app_open.destroyed == 1 and fake.app_open.loads == 2 and not ads.is_open(), "an ad opens with the game")
 	check(fake.messages.forms_shown == 1 and fake.rewarded.loads == 1 and fake.interstitial.loads == 1, "after the consent form ads are loaded")
 	check(ads.needs_privacy_button(), "the consent can be changed later")
 	check(fake.ads.configured["max_ad_content_rating"] == "PG", "the content rating is set")
@@ -725,6 +770,22 @@ func _test_real_ads() -> void:
 	await ads.show_interstitial("win")
 	check(not ads.is_open() and ads.interstitials_shown == count + 2, "without a loaded ad the game does not wait")
 	check(ads.backend._retry["interstitial"] == 40.0, "and it is tried again later")
+	# Coming back to the game.
+	ads.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	ads.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(not ads.is_open(), "a short system dialog brings no ad")
+	ads.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	ads._left_ms -= 5000
+	ads.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(ads.is_open(), "coming back brings the opening ad")
+	ads.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(ads._left_ms == -1, "our own ad is not leaving the game")
+	await create_timer(0.3).timeout
+	check(not ads.is_open() and fake.app_open.destroyed == 2, "then the game goes on")
+	ads.ads_removed = true
+	ads.show_app_open()
+	check(not ads.is_open(), "not after Remove Ads")
+	ads.ads_removed = false
 	ads.backend.queue_free()
 	ads.backend = null
 	fake.remove()

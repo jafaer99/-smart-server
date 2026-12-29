@@ -8,8 +8,8 @@ const CLEAR_MS := 45
 const PITCH_STEP := 1.0594631
 ## Quiet enough to stay behind the sounds.
 const MUSIC_DB := -12.0
-## Moving pieces happens all the time, so these two are softer than the rest.
-const SOUND_DB := {"pickup": -8.0, "drop": -7.0, "clear": 0.0, "game_over": 0.0}
+## Moving pieces happens all the time, so those two files are recorded very softly.
+const SOUND_DB := {"pickup": 0.0, "drop": 0.0, "clear": 0.0, "game_over": 0.0}
 
 var _players: Dictionary = {}
 var _music: AudioStreamPlayer

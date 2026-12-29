@@ -61,15 +61,6 @@ def save(name, data, peak):
             for i, v in enumerate(data)))
 
 
-# Paper rustle: many tiny crackles over a soft hiss.
-crackles = [(rng.uniform(0, 0.11), rng.uniform(0.2, 1.0),
-             shape(noise(0.02, 1800, 9000), 0.001, 0.005)) for _ in range(22)]
-save("pickup", mix(0.16, (0, 0.35, shape(noise(0.15, 2000, 8000), 0.03, 0.05)), *crackles), 0.3)
-
-# Soft tap: a low thud with a little paper click.
-save("drop", mix(0.15, (0, 1.0, tone(0.14, 210, 0.03, 120)),
-                 (0, 0.6, shape(noise(0.03, 700, 4000), 0.001, 0.008))), 0.5)
-
 # Scissor snip: two blade ticks, then a bright pluck that carries the chain pitch.
 save("clear", mix(0.6, (0, 0.8, shape(noise(0.05, 3500, 12000), 0.002, 0.012)),
                   (0.07, 1.1, shape(noise(0.07, 3000, 12000), 0.001, 0.016)),
@@ -79,3 +70,33 @@ save("clear", mix(0.6, (0, 0.8, shape(noise(0.05, 3500, 12000), 0.002, 0.012)),
 # Run over: three calm falling notes.
 save("game_over", mix(1.3, *[(i * 0.2, 0.6, shape(tone(0.8, f, 0.28), 0.008, 1.0))
                              for i, f in enumerate((523.3, 440.0, 349.2))]), 0.45)
+
+
+# --- Moving a piece: a soft puzzle piece that clicks into its place ----------
+import numpy as np
+
+soft = np.random.default_rng(8)
+
+
+def soft_tone(freq, seconds, decay, end_freq=None, attack=0.003):
+    x = np.arange(int(seconds * RATE)) / RATE
+    phase = 2 * np.pi * np.cumsum(np.linspace(freq, end_freq or freq, len(x))) / RATE
+    return np.sin(phase) * np.exp(-x / decay) * np.minimum(1, x / attack)
+
+
+def soft_noise(low, high, seconds, decay, attack):
+    """Noise with steep filters, so nothing sharp is left."""
+    n = int(seconds * RATE)
+    spectrum = np.fft.rfft(soft.normal(size=n))
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    spectrum *= 1 / (1 + (low / np.maximum(f, 1)) ** 4) / (1 + (f / high) ** 4)
+    y = np.fft.irfft(spectrum, n)
+    x = np.arange(n) / RATE
+    return y / abs(y).max() * np.exp(-x / decay) * np.minimum(1, x / attack)
+
+
+save("pickup", list(soft_noise(900, 2600, 0.035, 0.007, 0.004)), 0.07)
+save("drop", mix(0.145,
+                 (0, 0.55, soft_noise(900, 2600, 0.025, 0.004, 0.003)), (0, 0.33, soft_tone(900, 0.035, 0.007)),
+                 (0.045, 1.0, soft_tone(260, 0.1, 0.022, 195, 0.004)),
+                 (0.045, 0.3, soft_noise(500, 1800, 0.035, 0.007, 0.003))), 0.27)

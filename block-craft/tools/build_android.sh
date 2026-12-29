@@ -5,7 +5,7 @@
 #
 # "store" reads two files that are never in git:
 #   secrets/signing.env    GODOT_ANDROID_KEYSTORE_RELEASE_PATH, _USER and _PASSWORD
-#   secrets/ads_ids.json   {"app": "...~...", "banner": ".../...", "interstitial": "...", "rewarded": "..."}
+#   secrets/ads_ids.json   {"app": "...~...", "banner": ".../...", "interstitial": "...", "rewarded": "...", "app_open": "..."}
 set -e
 version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 mkdir -p build

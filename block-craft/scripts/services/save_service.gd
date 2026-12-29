@@ -18,6 +18,7 @@ var journey := Journey.new()
 var journey_run: Dictionary = {}
 var helpers := Helpers.new()
 var economy := Economy.new()
+var missions := Missions.new()
 ## "Remove Ads" was bought. The store checks it again at every start.
 var ads_removed: bool = false
 ## One notification a day, only if the player turned it on.
@@ -54,6 +55,7 @@ func open(path: String) -> void:
 	journey_run = data["journey_run"] if data.get("journey_run") is Dictionary else {}
 	helpers = Helpers.from_dict(data["helpers"] if data.get("helpers") is Dictionary else {})
 	economy = Economy.from_dict(data["economy"] if data.get("economy") is Dictionary else {})
+	missions = Missions.from_dict(data["missions"] if data.get("missions") is Dictionary else {})
 	ads_removed = _flag(data, "ads_removed", false)
 	reminder_on = _flag(data, "reminder_on", false)
 	Paper.theme = Paper.load_theme(economy.theme if economy.theme in Paper.THEMES else Economy.FREE_THEME)
@@ -86,6 +88,7 @@ func write() -> void:
 		"journey_run": journey_run,
 		"helpers": helpers.to_dict(),
 		"economy": economy.to_dict(),
+		"missions": missions.to_dict(),
 		"ads_removed": ads_removed,
 		"reminder_on": reminder_on,
 		"seen": seen,
@@ -113,6 +116,27 @@ func spend(amount: int) -> bool:
 	write()
 	buttons_changed.emit()
 	return true
+
+
+## New missions after midnight. Finished ones that were not taken are paid.
+func roll_missions() -> void:
+	var before := missions.day
+	var owed := missions.roll(Daily.today())
+	if missions.day != before:
+		earn(owed)
+
+
+## Counts for today's missions. The caller saves.
+func count_mission(name: String, amount: int = 1) -> void:
+	roll_missions()
+	if missions.add(name, amount):
+		Toast.show_text("MISSION_DONE")
+
+
+func raise_mission(name: String, value: int) -> void:
+	roll_missions()
+	if missions.raise_to(name, value):
+		Toast.show_text("MISSION_DONE")
 
 
 ## The value behind an achievement.

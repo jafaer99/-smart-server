@@ -312,6 +312,70 @@ def no_ads_draw(d, s):
 for name, draw in (("coin", coin_draw), ("gift", gift_draw), ("shop", shop_draw), ("trophy", trophy_draw), ("shield", shield_draw), ("no_ads", no_ads_draw)):
     layer(128, draw).save(OUT + "icon_" + name + ".png")
 
+
+# --- Windows with picture buttons, and the picture that means "watch an ad" ---
+NONE = (0, 0, 0, 0)
+
+
+def ad_draw(d, s):
+    """A clapperboard with a play sign."""
+    d.rounded_rectangle([10 * s, 50 * s, 118 * s, 114 * s], 8 * s, fill=W)
+    d.polygon([(55 * s, 63 * s), (55 * s, 101 * s), (85 * s, 82 * s)], fill=NONE)
+    turn = lambda x, y: ((10 + (x - 10) * 0.988 + (y - 47) * 0.156) * s, (47 - (x - 10) * 0.156 + (y - 47) * 0.988) * s)
+    d.polygon([turn(10, 26), turn(118, 26), turn(118, 47), turn(10, 47)], fill=W)
+    for i in range(4):
+        d.polygon([turn(22 + i * 28, 25), turn(34 + i * 28, 25), turn(24 + i * 28, 48), turn(12 + i * 28, 48)], fill=NONE)
+
+
+def sound_draw(d, s):
+    d.polygon([(14 * s, 48 * s), (32 * s, 48 * s), (62 * s, 24 * s), (62 * s, 104 * s), (32 * s, 80 * s), (14 * s, 80 * s)], fill=W)
+    d.arc([44 * s, 40 * s, 88 * s, 88 * s], -52, 52, fill=W, width=10 * s)
+    d.arc([40 * s, 20 * s, 116 * s, 108 * s], -52, 52, fill=W, width=10 * s)
+
+
+def music_draw(d, s):
+    d.polygon([(44 * s, 30 * s), (104 * s, 16 * s), (104 * s, 40 * s), (44 * s, 54 * s)], fill=W)
+    d.rectangle([44 * s, 30 * s, 55 * s, 98 * s], fill=W)
+    d.rectangle([93 * s, 18 * s, 104 * s, 86 * s], fill=W)
+    d.ellipse([18 * s, 82 * s, 55 * s, 112 * s], fill=W)
+    d.ellipse([67 * s, 70 * s, 104 * s, 100 * s], fill=W)
+
+
+def vibration_draw(d, s):
+    d.rounded_rectangle([39 * s, 12 * s, 89 * s, 116 * s], 11 * s, fill=W)
+    d.rounded_rectangle([48 * s, 26 * s, 80 * s, 86 * s], 4 * s, fill=NONE)
+    d.ellipse([58 * s, 94 * s, 70 * s, 106 * s], fill=NONE)
+    for x, way in ((24, -1), (104, 1)):
+        pts = [(x + way * (10 if i % 2 else 0), 40 + i * 12) for i in range(5)]
+        d.line([(px * s, py * s) for px, py in pts], fill=W, width=9 * s, joint="curve")
+
+
+def home_draw(d, s):
+    d.polygon([(64 * s, 12 * s), (120 * s, 64 * s), (8 * s, 64 * s)], fill=W)
+    d.rounded_rectangle([24 * s, 56 * s, 104 * s, 114 * s], 6 * s, fill=W)
+    d.rectangle([53 * s, 78 * s, 75 * s, 115 * s], fill=NONE)
+
+
+def close_draw(d, s):
+    for a, b in ((28, 100), (100, 28)):
+        d.line([(a * s, 28 * s), (b * s, 100 * s)], fill=W, width=22 * s)
+        for x, y in ((a, 28), (b, 100)):
+            d.ellipse([(x - 11) * s, (y - 11) * s, (x + 11) * s, (y + 11) * s], fill=W)
+
+
+def missions_draw(d, s):
+    d.rounded_rectangle([20 * s, 18 * s, 108 * s, 118 * s], 10 * s, fill=W)
+    d.rounded_rectangle([44 * s, 8 * s, 84 * s, 30 * s], 7 * s, fill=W)
+    d.rounded_rectangle([50 * s, 22 * s, 78 * s, 27 * s], 2 * s, fill=NONE)
+    for y in (50, 72, 94):
+        d.line([(32 * s, y * s), (39 * s, (y + 7) * s), (51 * s, (y - 7) * s)], fill=NONE, width=7 * s)
+        d.rounded_rectangle([60 * s, (y - 3) * s, 96 * s, (y + 4) * s], 3 * s, fill=NONE)
+
+
+for name, draw in (("ad", ad_draw), ("sound", sound_draw), ("music", music_draw), ("vibration", vibration_draw),
+                   ("home", home_draw), ("close", close_draw), ("missions", missions_draw)):
+    layer(128, draw).save(OUT + "icon_" + name + ".png")
+
 n = 128
 yy, xx = np.mgrid[0:n, 0:n] + 0.5
 u, v = (xx - 64) / 64, (yy - 64) / 64

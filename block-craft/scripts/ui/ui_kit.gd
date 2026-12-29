@@ -13,21 +13,36 @@ static func label(text: String, font_size: int, color: Color = Paper.theme.text)
 	return result
 
 
-static func button(text: String, color: Color, font_size: int = 40) -> Button:
+static func button(text: String, color: Color, font_size: int = 40, icon_name: String = "") -> Button:
 	var result := Button.new()
 	result.text = text
 	result.focus_mode = Control.FOCUS_NONE
 	result.add_theme_font_size_override("font_size", font_size)
 	paint(result, color)
+	if not icon_name.is_empty():
+		set_icon(result, icon_name)
 	result.pressed.connect(func() -> void: Feedback.pickup())
 	return result
 
 
+## A small picture before the text, in the color of the text. "" takes it away.
+static func set_icon(target: Button, icon_name: String) -> void:
+	target.icon = null if icon_name.is_empty() else icon(icon_name)
+	target.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	target.add_theme_constant_override("icon_max_width", int(target.get_theme_font_size("font_size") * 1.35))
+	target.add_theme_constant_override("h_separation", 10)
+
+
+## Dark or white, whichever is easier to read on a color.
+static func ink_on(color: Color) -> Color:
+	return Paper.theme.card_text if color.get_luminance() > 0.6 else Color.WHITE
+
+
 ## Gives a button a background color, with white or dark text to match.
 static func paint(target: Button, color: Color) -> void:
-	var ink := Paper.theme.card_text if color.get_luminance() > 0.6 else Color.WHITE
+	var ink := ink_on(color)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		var style := box(color.darkened(0.12) if state == "pressed" else color, 14, 16)
+		var style := box(color.darkened(0.12) if state == "pressed" else color, 24, 16)
 		# A lower lip and a soft shadow make it look like thick cut paper.
 		style.border_width_bottom = 2 if state == "pressed" else 7
 		style.border_color = color.darkened(0.22)
@@ -42,6 +57,7 @@ static func paint(target: Button, color: Color) -> void:
 	target.add_theme_color_override("font_disabled_color", Color(ink, 0.75))
 	for name: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		target.add_theme_color_override(name, ink)
+		target.add_theme_color_override(name.replace("font", "icon").replace("icon_color", "icon_normal_color"), ink)
 
 
 static func box(color: Color, radius: int, padding: int) -> StyleBoxFlat:
@@ -81,28 +97,6 @@ static func picture(name: String, side: float) -> TextureRect:
 
 static func icon(name: String) -> Texture2D:
 	return load("res://assets/art/icon_%s.png" % name)
-
-
-## A dark full-screen layer with a centered column. Returns [layer, column].
-static func overlay(card: bool) -> Array:
-	var shade := ColorRect.new()
-	shade.color = Color(Paper.theme.card_text, 0.65)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.z_index = 2
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 22)
-	if card:
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", box(Paper.theme.card, 32, 40))
-		center.add_child(panel)
-		panel.add_child(column)
-	else:
-		center.add_child(column)
-	shade.hide()
-	return [shade, column]
 
 
 ## The part of a full-screen control not covered by a notch or system bars.

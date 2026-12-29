@@ -17,6 +17,11 @@ const REAL_IDS_PATH := "res://secrets/ads_ids.json"
 const BACKEND_PATH := "res://scripts/services/admob_backend.gd"
 ## How long the player waits for a rewarded ad that is not loaded yet.
 const LOAD_WAIT := 7.0
+## After a cold start the opening ad may still come within this time, as long as
+## the player is in the main menu.
+const APP_OPEN_WAIT_MS := 10000
+## Away for less than this is a system dialog, not a player coming back.
+const APP_OPEN_AWAY_MS := 3000
 const ANDROID_BASE_DPI := 160.0
 ## Game units per dp when the real screen density is unknown (desktop, tests).
 const DEFAULT_UNITS_PER_DP := 2.0
@@ -40,6 +45,9 @@ var _box: Label
 var _full_screen_open: bool = false
 var _last_rewarded_ms: int = -1000000
 var _last_interstitial_ms: int = -1000000
+var _app_open_until: int = 0
+## When the player left the game, or -1. Our own ads do not count.
+var _left_ms: int = -1
 
 
 func _ready() -> void:
@@ -67,6 +75,8 @@ func _ready() -> void:
 func use_backend(new_backend: Node) -> void:
 	backend = new_backend
 	add_child(backend)
+	_app_open_until = Time.get_ticks_msec() + APP_OPEN_WAIT_MS
+	backend.loaded.connect(_on_loaded)
 	backend.start(ad_ids(), str(_config.get("max_content_rating", "")))
 	_refresh()
 
@@ -155,6 +165,33 @@ func show_interstitial(moment: String) -> void:
 	interstitials_shown += 1
 	await _show("interstitial", "TEST_INTERSTITIAL")
 	_last_interstitial_ms = Time.get_ticks_msec()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_left_ms = -1 if _full_screen_open else Time.get_ticks_msec()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _left_ms >= 0:
+		var away := Time.get_ticks_msec() - _left_ms
+		_left_ms = -1
+		if away >= APP_OPEN_AWAY_MS:
+			show_app_open()
+
+
+func _on_loaded(kind: String) -> void:
+	var scene := get_tree().current_scene
+	if kind == "app_open" and Time.get_ticks_msec() < _app_open_until and scene != null and scene.name == "Menu":
+		show_app_open()
+
+
+## The ad when the game is opened or the player comes back. Never waits: with no
+## ad ready the game just goes on.
+func show_app_open() -> void:
+	if _full_screen_open or ads_removed or not bool(_config.get("app_open_enabled", false)):
+		return
+	if backend == null or not backend.has_ad("app_open"):
+		return
+	_app_open_until = 0
+	await _show("app_open", "")
 
 
 func _config_ms(key: String, fallback: int) -> float:

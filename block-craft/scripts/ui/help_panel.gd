@@ -5,9 +5,9 @@ extends Control
 
 signal stock_changed
 
-const ROW := Vector2(600, 112)
+const ROW := Vector2(570, 112)
 
-var _shade: Control
+var _window: PaperWindow
 var _counts: Dictionary = {}
 
 
@@ -19,23 +19,13 @@ func _ready() -> void:
 
 
 func open() -> void:
-	if _shade != null:
-		_shade.queue_free()
-	var made := UiKit.overlay(true)
-	_shade = made[0]
-	_shade.layout_direction = Control.LAYOUT_DIRECTION_RTL if Save.is_rtl() else Control.LAYOUT_DIRECTION_LTR
-	add_child(_shade)
-	_shade.show()
-	var column: VBoxContainer = made[1]
-	var title := UiKit.label("HELPERS", 50, Paper.theme.card_text)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	if _window != null:
+		_window.queue_free()
+	_window = PaperWindow.new("HELPERS")
+	_window.closed.connect(hide)
+	add_child(_window)
 	for name: String in Helpers.NAMES:
-		column.add_child(_make_row(name))
-	var close := UiKit.button("CLOSE", Paper.theme.pieces[3], 36)
-	close.custom_minimum_size = Vector2(ROW.x, 90)
-	close.pressed.connect(hide)
-	column.add_child(close)
+		_window.card.add_child(_make_row(name))
 	_refresh()
 	show()
 
@@ -64,7 +54,7 @@ func _make_row(name: String) -> Control:
 	texts.add_child(about)
 	row.add_child(texts)
 
-	var more := UiKit.button("ONE_MORE_AD", Paper.theme.pieces[2], 26)
+	var more := UiKit.button("ONE_MORE_AD", Paper.theme.pieces[2], 32, "ad")
 	more.custom_minimum_size = Vector2(150, 84)
 	more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	more.pressed.connect(_watch_ad.bind(name))

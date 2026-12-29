@@ -12,11 +12,11 @@ const ROW_WIDTH := 540.0
 var _in_game: bool
 ## False in the Daily Challenge, where a restart would waste the attempt.
 var _can_restart: bool
-var _layer: ColorRect
-var _music: SlideSwitch
-var _sound: SlideSwitch
+var _window: PaperWindow
+var _music: IconTile
+var _sound: IconTile
 var _patterns: SlideSwitch
-var _vibration: SlideSwitch
+var _vibration: IconTile
 var _reminder: SlideSwitch
 var _privacy: Button
 var _languages: Dictionary = {}
@@ -32,26 +32,23 @@ func _init(in_game: bool, can_restart: bool = true) -> void:
 
 
 func _ready() -> void:
-	var made := UiKit.overlay(true)
-	_layer = made[0]
-	_layer.show()
-	add_child(_layer)
-	var column: VBoxContainer = made[1]
+	_window = PaperWindow.new("SETTINGS")
+	_window.closed.connect(hide)
+	add_child(_window)
+	var column := _window.card
 
-	var title := UiKit.label("SETTINGS", 52, Paper.theme.card_text)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-
-	_music = _add_switch(column, "MUSIC")
+	var tiles := HBoxContainer.new()
+	column.add_child(tiles)
+	_sound = _add_tile(tiles, "SOUND", "sound")
+	_music = _add_tile(tiles, "MUSIC", "music")
+	_vibration = _add_tile(tiles, "VIBRATION", "vibration")
 	_music.pressed.connect(func() -> void:
 		Save.music_on = not Save.music_on
 		Feedback.refresh_music()
 		_changed())
-	_sound = _add_switch(column, "SOUND")
 	_sound.pressed.connect(func() -> void:
 		Save.sound_on = not Save.sound_on
 		_changed())
-	_vibration = _add_switch(column, "VIBRATION")
 	_vibration.pressed.connect(func() -> void:
 		Save.vibration_on = not Save.vibration_on
 		_changed())
@@ -79,31 +76,18 @@ func _ready() -> void:
 		_languages[code] = choice
 
 	if _in_game:
-		var buttons := HBoxContainer.new()
-		buttons.add_theme_constant_override("separation", 20)
-		column.add_child(buttons)
-		var new_game := UiKit.button("NEW_GAME", Paper.theme.pieces[0], 34)
-		new_game.pressed.connect(func() -> void:
+		var buttons := _window.add_row()
+		var new_game := _window.add_button("NEW_GAME", Paper.theme.pieces[0], func() -> void:
 			hide()
-			new_game_requested.emit())
-		var menu := UiKit.button("MAIN_MENU", Paper.theme.pieces[3], 34)
-		menu.pressed.connect(func() -> void: menu_requested.emit())
-		for item: Button in [new_game, menu]:
-			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			buttons.add_child(item)
+			new_game_requested.emit(), "rotate", buttons)
 		new_game.visible = _can_restart
+		_window.add_button("HOME", Paper.theme.pieces[3], func() -> void: menu_requested.emit(), "home", buttons)
 	else:
 		# Only where the law asks for it (Europe): change the ad consent.
 		_privacy = UiKit.button("PRIVACY_OPTIONS", Paper.theme.board, 28)
 		_privacy.pressed.connect(Ads.show_privacy_options)
 		column.add_child(_privacy)
-	var close := UiKit.button("CONTINUE" if _in_game else "CLOSE", Paper.theme.pieces[2])
-	close.pressed.connect(hide)
-	column.add_child(close)
-
-	var version := UiKit.label("v" + str(ProjectSettings.get_setting("application/config/version")), 24, Color(Paper.theme.card_text, 0.5))
-	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(version)
+	_window.add_footnote("v" + str(ProjectSettings.get_setting("application/config/version")))
 	_refresh()
 
 
@@ -118,7 +102,7 @@ func _changed() -> void:
 
 
 func _refresh() -> void:
-	_layer.layout_direction = Control.LAYOUT_DIRECTION_RTL if Save.is_rtl() else Control.LAYOUT_DIRECTION_LTR
+	_window.update_direction()
 	_music.set_on(Save.music_on)
 	_patterns.set_on(Save.patterns_on)
 	_sound.set_on(Save.sound_on)
@@ -129,6 +113,19 @@ func _refresh() -> void:
 	for code: String in _languages:
 		var chosen := TranslationServer.get_locale().begins_with(code)
 		UiKit.paint(_languages[code], Paper.theme.pieces[3] if chosen else Paper.theme.board)
+
+
+func _add_tile(row: HBoxContainer, text: String, icon: String) -> IconTile:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	row.add_child(box)
+	var tile := IconTile.new(icon)
+	box.add_child(tile)
+	var caption := UiKit.label(text, 28, Paper.theme.card_text)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(caption)
+	return tile
 
 
 func _add_switch(column: VBoxContainer, text: String) -> SlideSwitch:

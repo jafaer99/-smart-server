@@ -6,7 +6,7 @@ signal closed
 
 const STEP := Vector2(132, 124)
 
-var _shade: Control
+var _window: PaperWindow
 
 
 func _ready() -> void:
@@ -18,17 +18,12 @@ func _ready() -> void:
 
 ## received: today's gift if it was just taken, so it can be doubled.
 func open(received: int = 0) -> void:
-	if _shade != null:
-		_shade.queue_free()
-	var made := UiKit.overlay(true)
-	_shade = made[0]
-	_shade.layout_direction = Control.LAYOUT_DIRECTION_RTL if Save.is_rtl() else Control.LAYOUT_DIRECTION_LTR
-	add_child(_shade)
-	_shade.show()
-	var column: VBoxContainer = made[1]
-	var title := UiKit.label("DAILY_GIFT", 52, Paper.theme.card_text)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	if _window != null:
+		_window.queue_free()
+	_window = PaperWindow.new("DAILY_GIFT")
+	_window.closed.connect(close)
+	add_child(_window)
+	var column := _window.card
 	var ready := Save.economy.gift_ready(Daily.today())
 	# After taking the last gift of a week, still show that week.
 	var step := Save.economy.gift_step() if ready else posmod(Save.economy.gifts_taken - 1, Economy.gift_amounts().size())
@@ -41,17 +36,14 @@ func open(received: int = 0) -> void:
 		flow.add_child(_make_step(i, i == step, i < step or (i == step and not ready)))
 	column.add_child(flow)
 	if ready:
-		_add_button(column, "TAKE_GIFT", 2, _take)
+		_window.add_button("TAKE_GIFT", Paper.theme.pieces[2], _take, "gift")
 	else:
 		if received > 0:
 			var got := UiKit.coins("+%d" % received, 56)
 			column.add_child(got)
-			_add_button(column, "DOUBLE_GIFT", 1, _double.bind(received))
+			_window.add_button("DOUBLE_GIFT", Paper.theme.pieces[1], _double.bind(received), "ad")
 		else:
-			var later := UiKit.label("GIFT_TOMORROW", 32, Paper.theme.card_text)
-			later.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			column.add_child(later)
-		_add_button(column, "CLOSE", 3, close)
+			_window.add_text("GIFT_TOMORROW", 32)
 	show()
 
 
@@ -93,10 +85,3 @@ func _make_step(index: int, today: bool, taken: bool) -> Control:
 	if taken:
 		cell.modulate.a = 0.45
 	return cell
-
-
-func _add_button(column: VBoxContainer, text: String, color: int, action: Callable) -> void:
-	var result := UiKit.button(text, Paper.theme.pieces[color], 38)
-	result.custom_minimum_size.y = 96
-	result.pressed.connect(action)
-	column.add_child(result)

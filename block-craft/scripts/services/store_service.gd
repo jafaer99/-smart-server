@@ -53,6 +53,11 @@ func _notification(what: int) -> void:
 			_client.start_connection()
 
 
+## Google sells only in some countries. Without a price there is nothing to buy.
+func can_buy() -> bool:
+	return not price.is_empty() or OS.is_debug_build()
+
+
 func buy() -> void:
 	if Save.ads_removed:
 		return

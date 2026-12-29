@@ -143,8 +143,8 @@ func _badge(icon: Texture2D, color: Color) -> Control:
 	return result
 
 
-func _small_button(text: String, color: Color, action: Callable) -> Button:
-	var result := UiKit.button(text, color, 28)
+func _small_button(text: String, color: Color, action: Callable, icon: String = "") -> Button:
+	var result := UiKit.button(text, color, 28, icon)
 	result.custom_minimum_size = Vector2(170, 84)
 	result.pressed.connect(action)
 	return result

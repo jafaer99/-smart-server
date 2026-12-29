@@ -694,6 +694,7 @@ func _finish_level() -> void:
 		Save.helpers.add(chest)
 		_last_reward += int(Economy.config()["world_chest"])
 		_refresh_bar()
+	Save.count_mission("wins")
 	Save.earn(_last_reward)
 	Save.journey.record_win(state.level.id, earned)
 	Endless.prepare(Save.journey.highest)
@@ -938,6 +939,12 @@ func _drop() -> void:
 	Save.economy.raise_to("chain", state.scoring.chain)
 	if result.board_empty:
 		Save.economy.count_up("empty")
+	Save.count_mission("pieces")
+	Save.count_mission("points", result.total)
+	Save.count_mission("lines", result.lines.count())
+	if result.lines.count() > 1:
+		Save.count_mission("doubles")
+	Save.raise_mission("chain", state.scoring.chain)
 	if _is_daily:
 		if Save.daily.report_score(state.day, state.scoring.score):
 			_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
@@ -989,33 +996,20 @@ func _kill_tween(slot: int) -> void:
 # --- Widgets ---------------------------------------------------------------
 
 func _make_over_panel() -> Control:
-	var made := UiKit.overlay(false)
-	var column: VBoxContainer = made[1]
-	var title := UiKit.label("NO_MORE_MOVES", 60, Color.WHITE)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-	_over_score = UiKit.label("", 120, Paper.theme.pieces[1])
-	_over_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_over_score)
-	_over_best = UiKit.label("", 40, Color.WHITE)
-	_over_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_over_best)
-	var coins := UiKit.coins("", 46, Color.WHITE)
+	var window := PaperWindow.new("NO_MORE_MOVES")
+	window.closed.connect(_go_to_menu)
+	window.hide()
+	_over_score = window.add_text("", 110, Paper.theme.pieces[0])
+	_over_best = window.add_text("", 36)
+	var coins := UiKit.coins("", 46)
 	_over_coins = coins.get_child(1)
-	column.add_child(coins)
-	_over_double = UiKit.button("DOUBLE_REWARD", Paper.theme.pieces[5], 38)
-	_over_double.custom_minimum_size = Vector2(500, 104)
-	_over_double.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_over_double.pressed.connect(_double_reward)
-	column.add_child(_over_double)
-	_over_help = UiKit.button("HELP_PIECES", Paper.theme.pieces[1], 38)
-	_over_help.custom_minimum_size = Vector2(500, 104)
-	_over_help.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_over_help.pressed.connect(_help_after_ad)
-	column.add_child(_over_help)
-	var again := UiKit.button("CONTINUE" if _is_daily else "PLAY_AGAIN", Paper.theme.pieces[2], 46)
-	again.custom_minimum_size = Vector2(500, 104)
-	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	again.pressed.connect(_go_to_menu if _is_daily else _new_run)
-	column.add_child(again)
-	return made[0]
+	window.card.add_child(coins)
+	_over_double = window.add_button("DOUBLE_REWARD", Paper.theme.pieces[5], _double_reward, "ad")
+	_over_help = window.add_button("HELP_PIECES", Paper.theme.pieces[1], _help_after_ad, "ad")
+	if _is_daily:
+		window.add_button("CONTINUE", Paper.theme.pieces[2], _go_to_menu)
+	else:
+		var pair := window.add_row()
+		window.add_button("PLAY_AGAIN", Paper.theme.pieces[2], _new_run, "rotate", pair)
+		window.add_button("HOME", Paper.theme.pieces[3], _go_to_menu, "home", pair)
+	return window

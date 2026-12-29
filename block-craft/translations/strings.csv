@@ -26,7 +26,7 @@ STREAK,Days in a row: %d,أيام متتالية: %d
 DAILY_TARGET,Goal: %d,الهدف: %d
 DAILY_BEST,Today: %d,اليوم: %d
 DAILY_PLAY,Play today's challenge,العب تحدي اليوم
-DAILY_EXTRA,Extra attempt (ad),محاولة إضافية (إعلان)
+DAILY_EXTRA,Extra attempt,محاولة إضافية
 DAILY_TOMORROW,Come back tomorrow,تعال غدًا
 DAILY_STAMPED,Today is stamped!,ختمت هذا اليوم!
 TEST_REWARDED,Test reward ad...,إعلان مكافأة تجريبي...
@@ -62,7 +62,7 @@ NEXT_LEVEL,Next level,المرحلة التالية
 LEVEL_DONE,Level complete!,أكملت المرحلة!
 LEVEL_SOON,Preparing this level...,يتم تجهيز المرحلة...
 PIECES_USED,Pieces used: %d,القطع المستخدمة: %d
-HELP_PIECES,3 small pieces (ad),3 قطع صغيرة (إعلان)
+HELP_PIECES,3 small pieces,3 قطع صغيرة
 GOAL_score,Reach %d points,النقاط المطلوبة: %d
 GOAL_lines,Clear %d lines,الخطوط المطلوب مسحها: %d
 GOAL_stars,Collect %d stars,النجوم المطلوب جمعها: %d
@@ -89,7 +89,7 @@ ABOUT_hint,Shows a good place for a piece,يريك مكانًا مناسبًا �
 ABOUT_rotate,Turns one of the 3 pieces,يدوّر قطعة من الثلاث
 ABOUT_swap,Changes all 3 pieces,يبدّل القطع الثلاث
 ABOUT_scissors,Cuts 3x3 cells out of the board,يقص مربع 3×3 من اللوحة
-ONE_MORE_AD,+1 (ad),‎+1 (إعلان)
+ONE_MORE_AD,+1,‎+1
 CHOOSE_rotate,Tap a piece to turn it,اضغط على قطعة لتدويرها
 CHOOSE_scissors,Choose where to cut,اختر مكان القص على اللوحة
 GOT_IT,Got it,فهمت
@@ -106,7 +106,6 @@ HINT_helpers,"Use the buttons below the pieces when you are stuck. The + button 
 HINT_limit,Reach the goal before your pieces run out.,حقق الهدف قبل أن تنتهي قطعك.
 HINT_chain,Clear lines in moves close together to grow the chain.,امسح خطوطًا في حركات متقاربة لتكبر السلسلة.
 TEST_INTERSTITIAL,Test ad...,إعلان تجريبي...
-AD,ad,إعلان
 AD_LOADING,Loading ad...,يتم تحميل الإعلان...
 NO_AD_NOW,No ad right now. Try again in a moment.,لا يوجد إعلان الآن. حاول بعد قليل.
 SHOP,Shop,المتجر
@@ -152,9 +151,9 @@ ACH_themes,Themes owned: %d,أشكال تملكها: %d
 DAILY_GIFT,Daily gift,الهدية اليومية
 DAY,Day %d,اليوم %d
 TAKE_GIFT,Take today's gift,خذ هدية اليوم
-DOUBLE_GIFT,Double it (ad),ضاعفها (إعلان)
+DOUBLE_GIFT,Double it,ضاعفها
 GIFT_TOMORROW,The next gift comes tomorrow.,الهدية القادمة غدًا.
-DOUBLE_REWARD,Double the Buttons (ad),ضاعف الأزرار (إعلان)
+DOUBLE_REWARD,Double the Buttons,ضاعف الأزرار
 WORLD_CHEST,World chest: +1 %s,صندوق العالم: ‎+1 %s
 REMINDER,Daily reminder,تذكير يومي
 REMINDER_TITLE,Block Craft,Block Craft
@@ -165,3 +164,13 @@ GUIDE_0,Drag the piece to the marked place,اسحب القطعة إلى المك
 GUIDE_1,Full columns disappear too,العمود الممتلئ يختفي أيضًا
 GUIDE_2,Two lines together give more points,خطان معًا يعطيان نقاطًا أكثر
 WELL_DONE,Well done!,أحسنت!
+HOME,Home,الرئيسية
+MISSIONS,Today's missions,مهمات اليوم
+MISSIONS_RENEW,New missions every day,مهمات جديدة كل يوم
+MISSION_DONE,Mission complete! Take your reward in the main menu.,أنجزت مهمة! خذ جائزتك من القائمة الرئيسية.
+MISSION_lines,Clear %d lines,امسح %d من الخطوط
+MISSION_pieces,Place %d pieces,ضع %d قطعة
+MISSION_doubles,Clear 2 lines in one move: %d,امسح خطين بحركة واحدة: %d
+MISSION_chain,Reach chain x%d,أوصل السلسلة إلى x%d
+MISSION_points,Collect %d points,اجمع %d نقطة
+MISSION_wins,Finish Journey levels: %d,أكمل مراحل في الرحلة: %d
