@@ -667,6 +667,12 @@ func _test_store() -> void:
 	google.purchases = []
 	store.restore()
 	store.queue_free()
+	save.ads_removed = true
+	ads.ads_removed = true
+	store = load("res://scripts/services/store_service.gd").new()
+	root.add_child(store)
+	check(not save.ads_removed and not ads.ads_removed, "a pretend purchase ends when the game is opened again")
+	store.queue_free()
 
 
 func _test_real_ads() -> void:
@@ -674,17 +680,30 @@ func _test_real_ads() -> void:
 	var fake: RefCounted = load("res://tests/fake_admob.gd").new()
 	fake.install()
 	fake.consent.offline = true
+	fake.banner.offline = true
+	ads.hide_banner()
 	ads.use_backend(load("res://scripts/services/admob_backend.gd").new())
 	await create_timer(0.1).timeout
 	check(fake.rewarded.loads == 0 and fake.ads.configured.is_empty(), "no ad before the consent is known")
+	check(ads.backend._retry["consent"] == 10.0, "a bad connection at the start is tried again after seconds")
 	fake.consent.offline = false
-	ads.backend.hurry("rewarded")
+	ads.backend.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	await create_timer(0.1).timeout
 	check(fake.messages.forms_shown == 1 and fake.rewarded.loads == 1 and fake.interstitial.loads == 1, "after the consent form ads are loaded")
 	check(ads.needs_privacy_button(), "the consent can be changed later")
 	check(fake.ads.configured["max_ad_content_rating"] == "PG", "the content rating is set")
 	ads.show_banner()
+	await create_timer(0.05).timeout
+	check(fake.banner.loads == 1 and ads.backend._retry["banner"] == 10.0, "a banner that fails is tried again after seconds")
+	ads.backend._retry["banner"] = 0.05
+	fake.banner.offline = false
+	ads.backend._later("banner", ads.backend._load_banner, 0.05, 0.05)
+	await create_timer(0.15).timeout
+	check(fake.banner.loads == 2 and ads.backend._banner_loaded, "the retry brings the banner")
+	ads.hide_banner()
+	ads.show_banner()
 	await process_frame
+	check(fake.banner.loads == 2, "a loaded banner is not asked for again")
 	check(fake.banner.visible and not ads._layer.visible and fake.banner.unit == ads.ad_ids()["banner"], "the real banner replaces the fake one")
 	ads.hide_banner()
 	check(not fake.banner.visible, "and hides in the menu")

@@ -21,6 +21,10 @@ var _telling: bool = false
 
 
 func _ready() -> void:
+	# A pretend purchase lasts until the game is opened again, or a tester
+	# wonders where the ads went. A real one comes back from Google Play.
+	if Save.ads_removed:
+		undo_test_purchase()
 	if Engine.has_singleton(PLUGIN):
 		use_client(load("res://addons/GodotGooglePlayBilling/BillingClient.gd").new())
 

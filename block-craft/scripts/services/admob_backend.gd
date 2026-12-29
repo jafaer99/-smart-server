@@ -9,6 +9,12 @@ signal loaded(kind: String)
 
 const FIRST_RETRY := 20.0
 const LONGEST_RETRY := 300.0
+## The banner and the first contact with Google are tried again much sooner,
+## or the place of the banner stays empty for minutes after a bad connection.
+const BANNER_FIRST_RETRY := 5.0
+const BANNER_LONGEST_RETRY := 60.0
+## A request without any answer counts as lost after this time.
+const BANNER_LOST_MS := 60 * 1000
 ## Google drops ads that wait longer than an hour.
 const FRESH_MS := 55 * 60 * 1000
 ## If nothing opens by then, the game goes on without the ad.
@@ -24,6 +30,9 @@ var _loaders: Dictionary = {}
 var _retry: Dictionary = {}
 var _banner: AdView
 var _banner_wanted: bool = false
+var _banner_loaded: bool = false
+var _banner_loading: bool = false
+var _banner_asked_at: int = 0
 ## Counts shows, so a late callback of an old ad changes nothing.
 var _show_number: int = 0
 var _earned: bool = false
@@ -34,6 +43,12 @@ func start(ids: Dictionary, rating: String) -> void:
 	_ids = ids
 	_rating = rating
 	_ask_consent()
+
+
+func _notification(what: int) -> void:
+	# The player may have just turned the internet on.
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_wake()
 
 
 # --- Consent ---------------------------------------------------------------
@@ -65,7 +80,7 @@ func _start_if_allowed() -> void:
 		return
 	var status := UserMessagingPlatform.consent_information.get_consent_status()
 	if not status in [ConsentInformation.ConsentStatus.NOT_REQUIRED, ConsentInformation.ConsentStatus.OBTAINED]:
-		get_tree().create_timer(LONGEST_RETRY).timeout.connect(_ask_consent)
+		_later("consent", _ask_consent, BANNER_FIRST_RETRY, BANNER_LONGEST_RETRY)
 		return
 	_started = true
 	var request := RequestConfiguration.new()
@@ -93,6 +108,17 @@ func show_privacy_options() -> void:
 func set_banner(wanted: bool) -> void:
 	_banner_wanted = wanted
 	_refresh_banner()
+	if wanted:
+		_wake()
+
+
+## Tries at once whatever is still missing, without waiting for the next retry.
+func _wake() -> void:
+	if not _started:
+		if not _ids.is_empty():
+			_ask_consent()
+	else:
+		_load_banner()
 
 
 func _refresh_banner() -> void:
@@ -102,14 +128,31 @@ func _refresh_banner() -> void:
 		if not _banner_wanted:
 			return
 		_banner = AdView.new(_ids["banner"], AdSize.BANNER, AdPosition.BOTTOM)
-		_banner.ad_listener.on_ad_loaded = _refresh_banner
+		_banner.ad_listener.on_ad_loaded = func() -> void:
+			_banner_loading = false
+			_banner_loaded = true
+			_retry.erase("banner")
+			_refresh_banner()
 		_banner.ad_listener.on_ad_failed_to_load = func(_error: LoadAdError) -> void:
-			_later("banner", func() -> void: _banner.load_ad(AdRequest.new()))
-		_banner.load_ad(AdRequest.new())
+			_banner_loading = false
+			_banner_loaded = false
+			_later("banner", _load_banner, BANNER_FIRST_RETRY, BANNER_LONGEST_RETRY)
+		_load_banner()
 	if _banner_wanted:
 		_banner.show()
 	else:
 		_banner.hide()
+
+
+func _load_banner() -> void:
+	if _banner == null or not _banner_wanted or _banner_loaded:
+		return
+	var now := Time.get_ticks_msec()
+	if _banner_loading and now - _banner_asked_at < BANNER_LOST_MS:
+		return
+	_banner_loading = true
+	_banner_asked_at = now
+	_banner.load_ad(AdRequest.new())
 
 
 # --- Full-screen ads -------------------------------------------------------
@@ -160,9 +203,9 @@ func _load(kind: String) -> void:
 
 
 ## Waits longer after every failure, so an offline phone is left alone.
-func _later(kind: String, action: Callable) -> void:
-	var wait: float = _retry.get(kind, FIRST_RETRY)
-	_retry[kind] = minf(wait * 2.0, LONGEST_RETRY)
+func _later(kind: String, action: Callable, first: float = FIRST_RETRY, longest: float = LONGEST_RETRY) -> void:
+	var wait: float = _retry.get(kind, first)
+	_retry[kind] = minf(wait * 2.0, longest)
 	get_tree().create_timer(wait).timeout.connect(action)
 
 

@@ -57,11 +57,17 @@ class Banner extends Object:
 	signal on_ad_view_paid(uid: int, value: Dictionary)
 	var visible: bool = false
 	var unit: String = ""
+	var offline: bool = false
+	var loads: int = 0
 	func create(data: Dictionary) -> int:
 		unit = data["ad_unit_id"]
 		return 0
 	func load_ad(uid: int, _request: Dictionary, _keywords: Array) -> void:
-		on_ad_loaded.emit.call_deferred(uid)
+		loads += 1
+		if offline:
+			on_ad_failed_to_load.emit.call_deferred(uid, {})
+		else:
+			on_ad_loaded.emit.call_deferred(uid)
 	func show(_uid: int) -> void:
 		visible = true
 	func hide(_uid: int) -> void:
