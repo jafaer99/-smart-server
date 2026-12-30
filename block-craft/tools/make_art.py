@@ -372,7 +372,13 @@ def missions_draw(d, s):
         d.rounded_rectangle([60 * s, (y - 3) * s, 96 * s, (y + 4) * s], 3 * s, fill=NONE)
 
 
-for name, draw in (("ad", ad_draw), ("sound", sound_draw), ("music", music_draw), ("vibration", vibration_draw),
+def share_draw(d, s):
+    d.line([(96 * s, 28 * s), (32 * s, 64 * s), (96 * s, 100 * s)], fill=W, width=11 * s)
+    for x, y in ((96, 28), (32, 64), (96, 100)):
+        d.ellipse([(x - 19) * s, (y - 19) * s, (x + 19) * s, (y + 19) * s], fill=W)
+
+
+for name, draw in (("share", share_draw), ("ad", ad_draw), ("sound", sound_draw), ("music", music_draw), ("vibration", vibration_draw),
                    ("home", home_draw), ("close", close_draw), ("missions", missions_draw)):
     layer(128, draw).save(OUT + "icon_" + name + ".png")
 

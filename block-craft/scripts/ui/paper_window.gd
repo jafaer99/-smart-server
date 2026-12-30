@@ -115,6 +115,17 @@ func add_button(text: String, tint: Color, action: Callable, icon: String = "", 
 	return result
 
 
+## A small button on the card that sends the result to friends.
+## Pass a row to put it beside something else.
+func add_share(make_text: Callable, row: Container = null) -> Button:
+	var result := UiKit.button("SHARE", Paper.theme.pieces[3], 28, "share")
+	result.custom_minimum_size = Vector2(300, 76)
+	result.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	result.pressed.connect(func() -> void: Sharing.share(make_text.call()))
+	(card if row == null else row).add_child(result)
+	return result
+
+
 func add_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)

@@ -174,3 +174,11 @@ MISSION_doubles,Clear 2 lines in one move: %d,امسح خطين بحركة وا�
 MISSION_chain,Reach chain x%d,أوصل السلسلة إلى x%d
 MISSION_points,Collect %d points,اجمع %d نقطة
 MISSION_wins,Finish Journey levels: %d,أكمل مراحل في الرحلة: %d
+SHARE,Share your result,شارك نتيجتك
+SHARE_SCORE,I scored %d points in Block Craft! Can you beat me?,جمعت %d نقطة في لعبة Block Craft! هل تقدر تتفوق عليّ؟
+SHARE_DAILY,I scored %d points in today's Block Craft challenge! Can you beat me?,جمعت %d نقطة في تحدي اليوم من لعبة Block Craft! هل تقدر تتفوق عليّ؟
+SHARE_LEVEL,I finished level %d of Block Craft with %d stars! Can you do it?,أكملت المرحلة %d في لعبة Block Craft وعدد نجومي %d! هل تقدر عليها؟
+RATE_TITLE,Rate the game,قيّم اللعبة
+RATE_TEXT,Your rating on Google Play helps other players find the game.,تقييمك على Google Play يساعد لاعبين آخرين على اكتشاف اللعبة.
+RATE,Rate,قيّم الآن
+LATER,Later,لاحقًا

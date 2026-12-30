@@ -53,6 +53,7 @@ var _left_label: Label
 var _bar: HelperBar
 var _help_panel: HelpPanel
 var _tutorial: TutorialPanel
+var _rate_panel: RatePanel
 ## "rotate" or "scissors" while waiting for the player to choose where.
 var _tool: String = ""
 ## The finger that aims the scissors.
@@ -158,6 +159,8 @@ func _ready() -> void:
 	add_child(_help_panel)
 	_tutorial = TutorialPanel.new()
 	add_child(_tutorial)
+	_rate_panel = RatePanel.new()
+	add_child(_rate_panel)
 	_settings = SettingsPanel.new(true, not _is_daily)
 	_settings.new_game_requested.connect(_new_run)
 	_settings.menu_requested.connect(_go_to_menu)
@@ -202,6 +205,8 @@ func _notification(what: int) -> void:
 			return
 		if _settings.visible:
 			_settings.hide()
+		elif _rate_panel.visible:
+			_rate_panel.hide()
 		elif _help_panel.visible:
 			_help_panel.hide()
 		elif _tool != "":
@@ -704,6 +709,11 @@ func _finish_level() -> void:
 		_end_panel.open_won(id, earned, state.pieces_used, _last_reward, chest)
 		_effects.play_confetti(_board_view.position + _board_view.size / 2.0)
 		Feedback.clear(CONFETTI_CHAIN))
+	if earned == 3 and RatePanel.is_due():
+		_over_tween.tween_interval(RatePanel.WAIT)
+		_over_tween.tween_callback(func() -> void:
+			if _end_panel.visible and not Ads.is_open():
+				_rate_panel.open())
 
 
 ## One Button for every 100 points, paid once.
@@ -1004,6 +1014,8 @@ func _make_over_panel() -> Control:
 	var coins := UiKit.coins("", 46)
 	_over_coins = coins.get_child(1)
 	window.card.add_child(coins)
+	window.add_share(func() -> String:
+		return tr("SHARE_DAILY" if _is_daily else "SHARE_SCORE") % state.scoring.score)
 	_over_double = window.add_button("DOUBLE_REWARD", Paper.theme.pieces[5], _double_reward, "ad")
 	_over_help = window.add_button("HELP_PIECES", Paper.theme.pieces[1], _help_after_ad, "ad")
 	if _is_daily:

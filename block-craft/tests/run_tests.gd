@@ -626,9 +626,55 @@ func _test_money_screens() -> void:
 	check(save.helpers.count("rotate") == before + 1 and save.economy.buttons >= 27 + 100, "the last level of a world opens a chest")
 	await create_timer(0.8).timeout
 	check(game._end_panel.visible and game._end_panel._double.visible, "the win panel offers to double the Buttons")
+	check(not game._rate_panel.visible, "no rating question after one star")
+	var sharing: GDScript = load("res://scripts/services/sharing.gd")
+	_share_button(game._end_panel).pressed.emit()
+	check(sharing.last_text.contains("50") and sharing.last_text.ends_with("id=com.blockcraft.paperpuzzle"), "a win can be shared")
+	await _test_rating(save, game)
+	Session.mode = Session.CLASSIC
+	game = await _open("game")
+	game.state.scoring.score = 4321
+	_share_button(game._over_panel).pressed.emit()
+	check(sharing.last_text.contains("4321"), "a score can be shared")
+	save.classic_run = {}
 	save.journey = journey
 	save.journey_run = {}
 	save.use_theme("kraft")
+
+
+func _share_button(window: Node) -> Button:
+	return window.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "SHARE").back()
+
+
+func _test_rating(save: Node, game: Control) -> void:
+	var rating: GDScript = load("res://scripts/ui/rate_panel.gd")
+	var sharing: GDScript = load("res://scripts/services/sharing.gd")
+	var seen: Array = save.seen.duplicate()
+	for topic: String in ["rate_5", "rate_30", "rated"]:
+		save.seen.erase(topic)
+	save.journey = Journey.from_dict({"stars": "3333"})
+	check(not rating.is_due(), "new players are not asked for a rating")
+	save.journey = Journey.from_dict({"stars": "33333"})
+	check(rating.is_due(), "after five levels they are")
+	game._rate_panel.open()
+	check(game._rate_panel.visible and not rating.is_due(), "only once")
+	game._rate_panel.hide()
+	save.journey = Journey.from_dict({"stars": "3".repeat(30)})
+	check(rating.is_due(), "and once more much later")
+	game._rate_panel.open()
+	game._rate_panel._rate()
+	check(sharing.last_page.contains("com.blockcraft.paperpuzzle") and not game._rate_panel.visible, "Rate opens the store page")
+	save.seen.erase("rate_30")
+	check(not rating.is_due(), "nobody is asked after rating")
+	# The whole way: a win with three stars brings the question.
+	save.seen.erase("rated")
+	game = await _open("game")
+	game.state.is_over = true
+	game.state.is_won = true
+	game._finish_level()
+	await create_timer(3.0).timeout
+	check(game._end_panel.visible and game._rate_panel.visible, "the question comes after a win with three stars")
+	save.seen.assign(seen)
 
 
 func _test_guide() -> void:
@@ -982,9 +1028,12 @@ func _test_dragging() -> void:
 	check(run.is_over, "last move ends the run")
 	await create_timer(0.8).timeout
 	check(game._over_panel.visible, "game over panel is shown")
-	_touch(0, game._slot_rect(1).get_center(), true)
+	# Beside the window, so the tap does not press one of its buttons.
+	var beside: Vector2 = game._slot_rect(0).position + Vector2(6, 60)
+	_touch(0, beside, true)
 	check(game._finger == game.NONE, "no dragging after game over")
-	_touch(0, game._slot_rect(1).get_center(), false)
+	_touch(0, beside, false)
+	check(not ads.is_open(), "the tap pressed no button")
 	game._new_run()
 	check(not game._over_panel.visible and not game.state.is_over and game.state.board.is_empty_at(Vector2i(0, 0)), "restart gives a clean board")
 	game.queue_free()

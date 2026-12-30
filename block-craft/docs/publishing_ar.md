@@ -9,8 +9,8 @@
 
 ## 2. AdMob
 - [ ] Apps ثم Add app ثم Android، والاسم Block Craft: Paper Puzzle.
-- [ ] أنشئ 3 وحدات: Banner و Interstitial و Rewarded.
-- [ ] انسخ 4 أرقام (رقم التطبيق فيه علامة ~ والوحدات فيها /) وأعطها لـ Claude ليبني النسخة النهائية.
+- [ ] أنشئ 4 وحدات: Banner و Interstitial و Rewarded و App open.
+- [ ] انسخ 5 أرقام (رقم التطبيق فيه علامة ~ والوحدات فيها /) وأعطها لـ Claude ليبني النسخة النهائية.
 - [ ] Privacy & messaging: أنشئ رسالة European regulations وانشرها.
 - [ ] لا تضغط أبدًا على إعلانات لعبتك الحقيقية. Google توقف الحساب بسببها. سجّل هاتفك من Settings ثم Test devices.
 

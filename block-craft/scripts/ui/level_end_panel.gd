@@ -27,11 +27,17 @@ func open_won(level: int, stars: int, pieces_used: int, buttons: int = 0, chest:
 	_window.add_text(tr("PIECES_USED") % pieces_used, 32)
 	if not chest.is_empty():
 		_window.add_text(tr("WORLD_CHEST") % tr("HELPER_" + chest), 32)
+	# One line for both, or the window gets too tall for short phones.
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 24)
+	_window.card.add_child(line)
 	if buttons > 0:
 		var reward := UiKit.coins("+%d" % buttons, 48)
 		_coins = reward.get_child(1)
-		_window.card.add_child(reward)
+		line.add_child(reward)
 		_double = _add_button("DOUBLE_REWARD", 1, double_pressed, "ad")
+	_window.add_share(func() -> String: return tr("SHARE_LEVEL") % [level, stars], line)
 	_add_button("NEXT_LEVEL", 2, next_pressed)
 	var pair := _window.add_row()
 	if stars < 3:
